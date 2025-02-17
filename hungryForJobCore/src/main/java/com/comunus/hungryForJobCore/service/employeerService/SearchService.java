@@ -1,0 +1,32 @@
+package com.comunus.hungryForJobCore.service.employeerService;
+
+import org.springframework.stereotype.Service;
+
+import com.comunus.hungryForJobCore.employeer.Model.DeductionPoints;
+import com.comunus.hungryForJobCore.employeer.Model.SearchReq;
+import com.comunus.hungryForJobCore.employeer.Model.SearchRequest;
+import com.comunus.hungryForJobCore.employeer.Model.SearchResp;
+import com.comunus.hungryForJobCore.exception.CustomException;
+import com.comunus.hungryForJobCore.model.ServiceResponseWrapperModel;
+
+
+@Service
+public interface SearchService {
+	
+	public ServiceResponseWrapperModel<SearchResp> searchCandidate(SearchReq serchReq) throws CustomException;
+
+	public ServiceResponseWrapperModel<SearchResp> saveSearch(SearchReq serchReq);
+
+	public ServiceResponseWrapperModel<SearchResp> createFolder(SearchReq serchReq);
+
+	public ServiceResponseWrapperModel<SearchResp> fetchFolderDetails(SearchReq serchReq);
+
+	public ServiceResponseWrapperModel<SearchResp> addExistingFolder(SearchReq serchReq);
+
+	public ServiceResponseWrapperModel<SearchResp> clickDeduct(DeductionPoints deduct);
+	
+	public boolean searchByEmail(SearchRequest data);
+
+
+
+}

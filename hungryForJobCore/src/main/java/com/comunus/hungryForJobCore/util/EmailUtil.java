@@ -1,0 +1,79 @@
+package com.comunus.hungryForJobCore.util;
+
+import javax.mail.Message;
+import javax.mail.internet.InternetAddress;
+import javax.mail.internet.MimeMessage;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.stereotype.Component;
+
+import com.comunus.hungryForJobCore.config.Configs;
+
+
+@Component
+public class EmailUtil {
+
+
+	@Autowired
+	private JavaMailSender mailSender;
+	
+	@Autowired
+	private JavaMailSenderImpl mailSenderImpl;
+//	@Autowired
+//	private Configs config;
+	
+	public String mailSend(String toMail, String mailSubject, String mailBody) {
+		String status="1111";
+		try {
+//				JavaMailSenderImpl mailSenderImpl = config.mailProperitiesSet();
+				MimeMessage message = mailSender.createMimeMessage();
+				MimeMessageHelper helper;
+				helper = new MimeMessageHelper(message, true);
+				helper.setFrom(mailSenderImpl.getUsername());
+				message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(toMail));
+				message.setSubject(mailSubject);
+				message.setText(mailBody);
+				try {
+					mailSender.send(message);
+					status="0000";
+				} catch (Exception e) {
+					e.printStackTrace();
+					status="1111";
+				}
+		} catch (Exception mex) {
+			mex.printStackTrace();
+			status="1111";
+		}
+		return status;
+	}
+	
+	public String mailsendJobApplied(String toMail, String mailSubject, String mailBody) {
+		String status="1111";
+		try {
+//				JavaMailSenderImpl mailSenderImpl = config.mailProperitiesSet();
+				MimeMessage message = mailSender.createMimeMessage();
+				MimeMessageHelper helper;
+				helper = new MimeMessageHelper(message, true);
+				helper.setFrom(mailSenderImpl.getUsername());
+				message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(toMail));
+				message.setSubject(mailSubject);
+				message.setText(mailBody);
+				try {
+					mailSender.send(message);
+					status="0000";
+				} catch (Exception e) {
+					e.printStackTrace();
+					status="1111";
+				}
+		} catch (Exception mex) {
+			mex.printStackTrace();
+			status="1111";
+		}
+		return status;
+	}
+	
+
+}
