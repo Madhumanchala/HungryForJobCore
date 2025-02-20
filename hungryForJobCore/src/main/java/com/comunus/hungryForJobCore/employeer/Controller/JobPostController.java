@@ -54,9 +54,9 @@ public class JobPostController {
 	}
 
 	@PostMapping(path = "/searchCandidates")
-	public ResponseEntity<Object> searchCandidates() throws CustomException {
+	public ResponseEntity<Object> searchCandidates(@RequestBody String userid) throws CustomException {
 		log.info("INSIDE :::::  searchCandidates");
-		return ResponseEntity.ok(jobPostingService.searchCandidates());
+		return ResponseEntity.ok(jobPostingService.searchCandidates(userid));
 	}
 
 	@PostMapping(path = "/saveJobPlan")

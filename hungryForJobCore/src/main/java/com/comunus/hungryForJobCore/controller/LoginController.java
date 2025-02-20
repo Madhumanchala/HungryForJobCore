@@ -84,12 +84,18 @@ public class LoginController {
 		log.info("@@@@@@ LOGIN REQUEST ENDS @@@@@@@@");
 		String planstatus=null;
 		String flag=null;
+		String newemployer="0";
 		if(authenticationRequest.getRoleType().equals("employer"))
 		{
 			flag=session.getAttribute("querytype").toString();
 			planstatus=signUpServiceImpl.checkplanStatus(userDetails.getId().toString(),flag);
+			if(planstatus.equals("1"))
+			{
+				newemployer=signUpServiceImpl.checkNewemployee(userDetails.getId());
+			}
+			
 		}
-		return new ResponseEntity<>(new ServiceResponseWrapperModel<>(new JwtResponse(token, userDetails.getId(),planstatus,flag)),
+		return new ResponseEntity<>(new ServiceResponseWrapperModel<>(new JwtResponse(token, userDetails.getId(),planstatus,flag,newemployer)),
 				HttpStatus.OK);
 	}
 	

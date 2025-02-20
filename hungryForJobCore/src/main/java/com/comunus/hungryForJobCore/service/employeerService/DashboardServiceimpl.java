@@ -1,16 +1,29 @@
 package com.comunus.hungryForJobCore.service.employeerService;
 
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
+import org.springframework.jdbc.core.simple.SimpleJdbcCall;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.comunus.hungryForJobCore.employeer.Model.companyProfiledetails;
+import com.comunus.hungryForJobCore.exception.CustomException;
 import com.comunus.hungryForJobCore.model.APIErrorModel;
+import com.comunus.hungryForJobCore.model.Dashboard;
+import com.comunus.hungryForJobCore.model.DropDown;
+import com.comunus.hungryForJobCore.model.ResponseModel;
 import com.comunus.hungryForJobCore.model.ServiceResponseWrapperModel;
+import com.comunus.hungryForJobCore.util.EmailUtil;
+import com.comunus.hungryForJobCore.util.EncryptUtil;
 
 import lombok.extern.log4j.Log4j2;
 
@@ -21,37 +34,58 @@ public class DashboardServiceimpl implements DashboardService{
 	@Autowired
 	JdbcTemplate jdbcTemplate;
 	
+	@Autowired
+	private PasswordEncoder passwordEncoder;
+	
+	@Autowired
+	private EncryptUtil encryptUtil;
+	
+	@Autowired
+	private EmailUtil emailUtil;
+	
 	
 	@Override
 	public ServiceResponseWrapperModel<companyProfiledetails> companyprofile(
 			companyProfiledetails companyProfileDetails) {
 		ServiceResponseWrapperModel<companyProfiledetails> profiledetails = new ServiceResponseWrapperModel<>();
+		List<DropDown> industryDetails = new ArrayList<>();
+		companyProfiledetails companyprofile = new companyProfiledetails();
 		try {
 			String query = "select companymaster.company_id,companymaster.fullName,companymaster.mobileNo,companymaster.companyName,companymaster.companyEmailId,companymaster.city,companymaster.state,\r\n"
 					+ "companymaster.pincode,companymaster.industry,companymaster.companyaddress,jobplan.gst_no,jobplan.clicks from  hfj_candidate_company_master companymaster\r\n"
 					+ "left outer join hfj_job_plan jobplan on jobplan.companyId=companymaster.company_id where companymaster.userid=? order by jobplan.id desc limit 1;";
 			List<Map<String, Object>> queryForList = jdbcTemplate.queryForList(query, companyProfileDetails.getUserId());
 			for (Map<String, Object> map : queryForList) {
-				companyProfiledetails companydetails = new companyProfiledetails();
-				companydetails.setCompanyId(Optional.ofNullable(map.get("company_id")).map(Object::toString).orElse(null));
-				companydetails.setName(Optional.ofNullable(map.get("fullName")).map(Object::toString).orElse(null));
-				companydetails.setCompanyName(Optional.ofNullable(map.get("companyName")).map(Object::toString).orElse(null));
-				companydetails.setEmailId(Optional.ofNullable(map.get("companyEmailId")).map(Object::toString).orElse(null));
-				companydetails.setMobileNumber(Optional.ofNullable(map.get("mobileNo")).map(Object::toString).orElse(null));
-				companydetails.setIndustryType(Optional.ofNullable(map.get("industry")).map(Object::toString).orElse(null));
+//				companyProfiledetails companydetails = new companyProfiledetails();
+				companyprofile.setCompanyId(Optional.ofNullable(map.get("company_id")).map(Object::toString).orElse(null));
+				companyprofile.setName(Optional.ofNullable(map.get("fullName")).map(Object::toString).orElse(null));
+				companyprofile.setCompanyName(Optional.ofNullable(map.get("companyName")).map(Object::toString).orElse(null));
+				companyprofile.setEmailId(Optional.ofNullable(map.get("companyEmailId")).map(Object::toString).orElse(null));
+				companyprofile.setMobileNumber(Optional.ofNullable(map.get("mobileNo")).map(Object::toString).orElse(null));
+				companyprofile.setIndustryType(Optional.ofNullable(map.get("industry")).map(Object::toString).orElse(null));
 //				companyprofiledetails.setRole(query);
 //				companyprofiledetails.setReportingManager(query);
 //				companyprofiledetails.setPanNumber(Optional.ofNullable(map.get("mobileNo").toString()).orElse(null));
-				companydetails.setAddress(Optional.ofNullable(map.get("companyaddress")).map(Object::toString).orElse(null));
-				companydetails.setCity(Optional.ofNullable(map.get("city")).map(Object::toString).orElse(null));
-				companydetails.setState(Optional.ofNullable(map.get("state")).map(Object::toString).orElse(null));
-				companydetails.setPincode(Optional.ofNullable(map.get("pincode")).map(Object::toString).orElse(null));
-				companydetails.setGstnumber(Optional.ofNullable(map.get("gst_no")).map(Object::toString).orElse("Not Registered"));
-				companydetails.setCredits(Optional.ofNullable(map.get("clicks")).map(Object::toString).orElse("NA"));
-				profiledetails.setData(companydetails);
-				profiledetails.setErrors(new APIErrorModel("0000","fetched sucessfully"));
+				companyprofile.setAddress(Optional.ofNullable(map.get("companyaddress")).map(Object::toString).orElse(null));
+				companyprofile.setCity(Optional.ofNullable(map.get("city")).map(Object::toString).orElse(null));
+				companyprofile.setState(Optional.ofNullable(map.get("state")).map(Object::toString).orElse(null));
+				companyprofile.setPincode(Optional.ofNullable(map.get("pincode")).map(Object::toString).orElse(null));
+				companyprofile.setGstnumber(Optional.ofNullable(map.get("gst_no")).map(Object::toString).orElse("Not Registered"));
+				companyprofile.setCredits(Optional.ofNullable(map.get("clicks")).map(Object::toString).orElse("NA"));
+//				profiledetails.setData(companydetails);
 			}
 			
+			String sql ="Select ID,INDUSTRY_NAME from hfj_industry_master";
+			List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql);
+			for (Map<String, Object> map : sqlquery) {
+				DropDown dropdown = new DropDown();
+				dropdown.setId(Optional.ofNullable(map.get("ID")).map(id->Integer.parseInt(id.toString())).orElse(0));
+				dropdown.setName(Optional.ofNullable(map.get("INDUSTRY_NAME")).map(Object::toString).orElse(""));
+				industryDetails.add(dropdown);
+			}
+			companyprofile.setIndustryMaster(industryDetails);
+			profiledetails.setData(companyprofile);
+			profiledetails.setErrors(new APIErrorModel("0000","fetched sucessfully"));
 		} catch (Exception e) {
 			e.printStackTrace();
 			log.info("Exception in companyprofile "+e.getMessage());
@@ -59,6 +93,253 @@ public class DashboardServiceimpl implements DashboardService{
 		}
 		
 		return profiledetails;
+	}
+
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> companydashboard(Dashboard dashboard) {
+		// TODO Auto-generated method stub
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		try {
+			log.info("Type of "+dashboard.getType());
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data" , new JSONObject(dashboard)).addValue("flag", dashboard.getType());
+			
+			Map<String,Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			
+			if((Integer) out.get("sp_status") == 0)
+			{
+				response.setErrors(new APIErrorModel("0000", "Saved Sucessfully"));
+			}else
+			{
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+				throw new CustomException("Please Try again later!!");
+			}
+			
+		} catch (Exception e) {
+			e.printStackTrace();
+			log.info("Exception is ocuured === "+e.getMessage());
+			// TODO: handle exception
+		}
+		return response;
+	}
+
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> createusers(Dashboard dashboard) {
+		// TODO Auto-generated method stub
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		try {
+			if(dashboard.getType().equals("createusers"))
+			{
+				String password="hungryforjob@123";
+				Integer count = jdbcTemplate.queryForObject(
+					    "SELECT COUNT(*) FROM hfj_company_user_master WHERE user_email = ?", 
+					    Integer.class, 
+					    dashboard.getEmailId()
+					);
+
+					if (count != null && count > 0) {
+					    response.setErrors(new APIErrorModel("1010", "Already Email is Existed"));
+					    return response;
+					}
+					
+					String sql ="Select VALUE from hfj_master_email where KEY_NAME='user.mail.subject'";
+					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql);
+					String subject=sqlquery.get(0).get("VALUE").toString();
+					subject=subject.replaceAll("<name>", "Hungryforjob Credtionals");
+					
+					String sql1 ="Select VALUE from hfj_master_email where KEY_NAME='user.mail.body'";
+					List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql1);
+					String body=sqlquery1.get(0).get("VALUE").toString();
+					body=body.replaceAll("<password>",password).replaceAll("<username>", dashboard.getEmailId());
+					
+				String status =emailUtil.mailSend(dashboard.getEmailId(),subject,body);
+				if(status.equals("0000"))
+				{
+					String passwordencode=passwordEncoder.encode(password);
+					String encrypt=encryptUtil.encrypt(passwordencode);
+					dashboard.setPassword(encrypt);
+					SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+					SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new  JSONObject(dashboard)).addValue("flag", "createusers");
+				
+					Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+					log.info(out);
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+					
+					if((Integer) out.get("sp_status") == 0)
+					{
+						response.setErrors(new APIErrorModel("0000", "created a user sucessfully"));
+					}else
+					{
+						log.info(out.get("sp_status"));
+						log.info(out.get("message"));
+						response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+						throw new CustomException("Please Try again later!!");
+					}
+				}else
+				{
+					response.setErrors(new APIErrorModel("1010", "Please Enter Valid Email Address "));
+				}
+			}else if(dashboard.getType().equals("updateusers"))
+			{
+				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new  JSONObject(dashboard)).addValue("flag", "updateusers");
+			
+				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+				log.info(out);
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				
+				if((Integer) out.get("sp_status") == 0)
+				{
+					response.setErrors(new APIErrorModel("0000", "created a user sucessfully"));
+				}else
+				{
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
+				
+			}else if(dashboard.getType().equals("deleteusers"))
+			{
+				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new  JSONObject(dashboard)).addValue("flag", "deleteusers");
+			
+				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+				log.info(out);
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				
+				if((Integer) out.get("sp_status") == 0)
+				{
+					response.setErrors(new APIErrorModel("0000", "created a user sucessfully"));
+				}else
+				{
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
+			}
+			else
+			{
+				log.info("service is not called ====== ");
+			}
+			
+			
+			
+		} catch (Exception e) {
+			// TODO: handle exception
+			e.printStackTrace();
+			log.info("Exception is occured ===== "+e.getMessage());
+		}
+		return response;
+	}
+
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> manageusers(Dashboard dashboard) {
+		// TODO Auto-generated method stub
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		List<Dashboard> details = new ArrayList<>();
+		try {
+			
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new  JSONObject(dashboard)).addValue("flag", "fetchusers");
+		
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			
+			if((Integer) out.get("sp_status") == 0)
+			{
+				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
+				for (Map<String, Object> map : resultSet) {
+					Dashboard dash = new Dashboard();
+					dash.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));;
+					dash.setUserName(Optional.ofNullable(map.get("user_name")).map(Object::toString).orElse(""));
+					dash.setEmailId(Optional.ofNullable(map.get("user_email")).map(Object::toString).orElse(""));
+					dash.setMobileNo(Optional.ofNullable(map.get("user_mobile")).map(Object::toString).orElse(""));
+					dash.setRoleName(Optional.ofNullable(map.get("role_name")).map(Object::toString).orElse(""));
+					details.add(dash);
+				}
+				
+				List<Map<String, Object>> resultSet2 = (List<Map<String, Object>>) out.get("#result-set-2");
+				List<Map<String, Object>> resultSet3 = (List<Map<String, Object>>) out.get("#result-set-3");
+				for (Map<String, Object> map : resultSet2) {
+					Dashboard dash = new Dashboard();
+					dash.setUserName(Optional.ofNullable(map.get("fullName")).map(Object::toString).orElse(""));
+					dash.setMobileNo(Optional.ofNullable(map.get("mobileNo")).map(Object::toString).orElse(""));
+					dash.setEmailId(Optional.ofNullable(map.get("companyEmailId")).map(Object::toString).orElse(""));
+					for (Map<String, Object> map1 : resultSet3) {
+						dash.setUserAccess(Optional.ofNullable(map1.get("user_access")).map(Object::toString).orElse("0"));
+					}
+					resp.setUserdetails(dash);
+				}
+				
+				response.setErrors(new APIErrorModel("0000", "created a user sucessfully"));
+				
+			}else
+			{
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+				throw new CustomException("Please Try again later!!");
+			}
+			resp.setManageUserDetails(details);
+			response.setData(resp);
+		} catch (Exception e) {
+			e.printStackTrace();
+			log.info("Exception is occured === "+e.getMessage());
+			// TODO: handle exception
+		}
+		return response;
+	}
+
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> newpassword(Dashboard dashboard) {
+		// TODO Auto-generated method stub
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		try {
+			String passwordencode=passwordEncoder.encode(dashboard.getPassword());
+			String encrypt=encryptUtil.encrypt(passwordencode);
+			dashboard.setPassword(encrypt);
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new  JSONObject(dashboard)).addValue("flag", "newpassword");
+		
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			
+			if((Integer) out.get("sp_status") == 0)
+			{
+				response.setErrors(new APIErrorModel("0000", "changed password succesfully"));
+			}else
+			{
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+				throw new CustomException("Please Try again later!!");
+			}
+			
+		} catch (Exception e) {
+			// TODO: handle exception
+			e.printStackTrace();
+			log.info("Exception is occured ==== "+e.getMessage());
+		}
+		return response;
 	}
 
 }

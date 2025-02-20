@@ -8,14 +8,17 @@ public class JwtResponse {
 	  private long id;
 	  private String planStatus;
 	  private String rolestatus;
+	  private String newemployer;
+	 
 	  
 	  
-	public JwtResponse(String token, long id, String planStatus,String rolestatus) {
+	public JwtResponse(String token, long id, String planStatus,String rolestatus,String newemployer) {
 		super();
 		this.token = token;
 		this.id = id;
 		this.planStatus = planStatus;
 		this.rolestatus=rolestatus;
+		this.newemployer=newemployer;
 	}
 
 
@@ -68,18 +71,22 @@ public class JwtResponse {
 	public void setRolestatus(String rolestatus) {
 		this.rolestatus = rolestatus;
 	}
+	
+	public String getNewemployer() {
+		return newemployer;
+	}
+
+
+	public void setNewemployer(String newemployer) {
+		this.newemployer = newemployer;
+	}
 
 
 	@Override
 	public String toString() {
 		return "JwtResponse [token=" + token + ", type=" + type + ", id=" + id + ", planStatus=" + planStatus
-				+ ", rolestatus=" + rolestatus + "]";
-	}
-
-
-	
-	  
-	  
+				+ ", rolestatus=" + rolestatus + ", newemployer=" + newemployer + "]";
+	}	  
     
     
 }

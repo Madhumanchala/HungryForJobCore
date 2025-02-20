@@ -15,7 +15,7 @@ public interface JobPostingEmployerService {
 
 	ServiceResponseWrapperModel<ResponseModel> saveJobPostInternship(JobPosting jobPost);
 
-	ServiceResponseWrapperModel<ResponseModel> searchCandidates();
+	ServiceResponseWrapperModel<ResponseModel> searchCandidates(String userid);
 
 	ServiceResponseWrapperModel<ResponseModel> saveJobPlan(JobPlan jobPlan);
 

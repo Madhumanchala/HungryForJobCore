@@ -510,7 +510,7 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 		String planstatus="0";
 		try {
 			
-			if(flag.equals("admin"))
+			if(flag.equals("admin") || flag.equals("employeradmin"))
 			{
 				String sql = "select id,companyId,plan_id,status from hfj_job_plan where companyId=(select company_id from hfj_candidate_company_master where userid=? and status=1) order by id desc limit 1";
 				List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql,userid);
@@ -569,6 +569,26 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 			// TODO: handle exception
 		}
 		return response;
+	}
+
+	public String checkNewemployee(Long id) {
+		// TODO Auto-generated method stub
+		String newuserflag="0";
+		try {
+			String sql = "select modified_date from hfj_company_user_master where id=?";
+			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql,id);
+			String modifiedDate = Optional.ofNullable(rows.get(0).get("modified_date")).map(Object::toString).orElse(null);
+			if(modifiedDate == null)
+			{
+				return newuserflag="1";
+			}
+		} catch (Exception e) {
+			// TODO: handle exception
+			e.printStackTrace();
+			log.info("Exception is occured in checknewemployee === "+e.getMessage());
+		}
+		
+		return newuserflag;
 	}
 
 }

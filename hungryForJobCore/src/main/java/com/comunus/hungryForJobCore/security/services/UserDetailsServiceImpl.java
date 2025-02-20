@@ -1,5 +1,7 @@
 package com.comunus.hungryForJobCore.security.services;
 
+import java.util.Optional;
+
 import javax.servlet.http.HttpSession;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,34 +37,74 @@ public class UserDetailsServiceImpl implements UserDetailsService{
 	public UserDetails loadUserByUsername(String username){
 	log.info("@@@@@ loadUserByUsername @@@@@");	
 	User user=null;
+	String role=null;
 	try {
 		String roleType=session.getAttribute("roletype")!=null?session.getAttribute("roletype").toString():null;
 //		System.out.println("=== roleType ======== "+roleType);
-		CandidateUserMaster candidateUserMaster=null;
+		Optional<CandidateUserMaster> candidateUserMaster=null;
+		Optional<CandidateUserMaster> candidateAdminrMaster=null;
 		if(roleType.equals("candidate"))
 		{
-			candidateUserMaster = jdbcTemplate.queryForObject("select candidate_id,candidate_email,password from hfj_candidate_user_master where candidate_email=?",new BeanPropertyRowMapper<CandidateUserMaster>(CandidateUserMaster.class), username);
+			candidateUserMaster = getCandidateUser(username);
 		}else if(roleType.equals("employer"))
-		{
-			candidateUserMaster=jdbcTemplate.queryForObject("select userid as candidate_id,companyEmailId as candidate_email,Password as password from hfj_candidate_company_master where companyEmailId=?",new BeanPropertyRowMapper<CandidateUserMaster>(CandidateUserMaster.class), username);
-			session.setAttribute("querytype", "admin");
-			if(candidateUserMaster==null)
+		{	
+			candidateUserMaster = getEmployerUser(username);
+			session.setAttribute("querytype", "user");
+			if(candidateUserMaster.isPresent())
 			{
-				session.setAttribute("querytype", "user");
-				jdbcTemplate.queryForObject("select id as candidate_id,user_email as candidate_email,password as password from hfj_company_user_master where candidate_email=?",new BeanPropertyRowMapper<CandidateUserMaster>(CandidateUserMaster.class), username);
-			}
-			if(candidateUserMaster == null)
+				log.info("it is a user");
+				candidateAdminrMaster = getEmployerAdmin(username);
+				if(candidateAdminrMaster.isPresent())
+				{
+					session.setAttribute("querytype", "employeradmin");
+					role="employeradmin";
+				}else
+				{
+					session.setAttribute("querytype", "user");
+					role="user";
+				}
+				
+			}else
 			{
-				log.info(" ===== value is empty ======== ");
+				candidateAdminrMaster = getEmployerAdmin(username);
+				if(candidateAdminrMaster.isPresent())
+				{
+					session.setAttribute("querytype", "admin");
+					role="admin";
+				}
+				else
+				{
+					log.info("user is not Present in it ");
+				}
+				
 			}
+
+			
+			
 			
 		}
 		log.info("@@candidateUserMaster :"+candidateUserMaster);
 		if(true) {
 			 user=new User();
-			 user.setId(candidateUserMaster.getCandidateId());
-			 user.setUsername(candidateUserMaster.getCandidateEmail());
-			 user.setPassword(encryptUtil.decrypt(candidateUserMaster.getPassword()));
+			 if(role.equals("admin"))
+			 {
+				 user.setId(candidateAdminrMaster.get().getCandidateId());
+				 user.setUsername(candidateAdminrMaster.get().getCandidateEmail());
+				 user.setPassword(encryptUtil.decrypt(candidateAdminrMaster.get().getPassword()));
+				 
+			 }else if(role.equals("employeradmin"))
+			 {
+				 user.setId(candidateUserMaster.get().getCandidateId());
+				 user.setUsername(candidateUserMaster.get().getCandidateEmail());
+				 user.setPassword(encryptUtil.decrypt(candidateUserMaster.get().getPassword()));
+			 }
+			 else
+			 {
+				 user.setId(candidateUserMaster.get().getCandidateId());
+				 user.setUsername(candidateUserMaster.get().getCandidateEmail());
+				 user.setPassword(encryptUtil.decrypt(candidateUserMaster.get().getPassword()));
+			 }
+			
 		}
 	}catch(EmptyResultDataAccessException e) {
 		log.error(e.getMessage());
@@ -74,4 +116,39 @@ public class UserDetailsServiceImpl implements UserDetailsService{
 	}
 	 return UserDetailsImpl.build(user);
     }
+	
+	
+	private Optional<CandidateUserMaster> getCandidateUser(String username) {
+	    try {
+	        return Optional.ofNullable(jdbcTemplate.queryForObject(
+	            "SELECT candidate_id, candidate_email, password FROM hfj_candidate_user_master WHERE candidate_email=?",
+	            new BeanPropertyRowMapper<>(CandidateUserMaster.class), username));
+	    } catch (EmptyResultDataAccessException e) {
+	        log.warn("No candidate user found for email: {}", username);
+	        return Optional.empty();
+	    }
+	}
+
+	private Optional<CandidateUserMaster> getEmployerUser(String username) {
+	    try {
+	        return Optional.ofNullable(jdbcTemplate.queryForObject(
+	            "SELECT id AS candidate_id, user_email AS candidate_email, password FROM hfj_company_user_master WHERE user_email=? AND status=1",
+	            new BeanPropertyRowMapper<>(CandidateUserMaster.class), username));
+	    } catch (EmptyResultDataAccessException e) {
+	        log.warn("No employer user found for email: {}", username);
+	        return Optional.empty();
+	    }
+	}
+
+	private Optional<CandidateUserMaster> getEmployerAdmin(String username) {
+	    try {
+	        return Optional.ofNullable(jdbcTemplate.queryForObject(
+	            "SELECT userid AS candidate_id, companyEmailId AS candidate_email, Password FROM hfj_candidate_company_master WHERE companyEmailId=?",
+	            new BeanPropertyRowMapper<>(CandidateUserMaster.class), username));
+	    } catch (EmptyResultDataAccessException e) {
+	        log.warn("No employer admin found for email: {}", username);
+	        return Optional.empty();
+	    }
+	}
+
 }

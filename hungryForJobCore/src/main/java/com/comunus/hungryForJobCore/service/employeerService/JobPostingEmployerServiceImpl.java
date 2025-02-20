@@ -29,9 +29,11 @@ import org.springframework.transaction.annotation.Transactional;
 //import com.comunus.hungryForJobsCore.service.SignUpServiceImpl;
 
 import com.comunus.hungryForJobCore.employeer.Model.JobPosting;
+import com.comunus.hungryForJobCore.employeer.Model.Menu;
 import com.comunus.hungryForJobCore.employeer.Model.SearchReq;
 import com.comunus.hungryForJobCore.exception.CustomException;
 import com.comunus.hungryForJobCore.model.APIErrorModel;
+import com.comunus.hungryForJobCore.model.Dashboard;
 import com.comunus.hungryForJobCore.model.DropDown;
 import com.comunus.hungryForJobCore.model.JobPlan;
 import com.comunus.hungryForJobCore.model.ResponseModel;
@@ -216,7 +218,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 	}
 
 	@Override
-	public ServiceResponseWrapperModel<ResponseModel> searchCandidates() {
+	public ServiceResponseWrapperModel<ResponseModel> searchCandidates(String userid) {
 		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
 		ResponseModel resp = new ResponseModel();
 		log.info("service called of search candidates");
@@ -230,6 +232,21 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 			resp.setPhdCourse(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAPHD"));   // fetch all the phd courses
 			resp.setFetchCompany(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAC"));  // fetch all companys
 			response.setErrors(new APIErrorModel("0000","Successfully Fetched Data"));
+			String sql="select usermaster.id,usermaster.company_id,usermaster.user_name,usermaster.user_email,usermaster.company_Name,jobplan.clicks from hfj_company_user_master  usermaster\r\n"
+					+ "left outer join hfj_job_plan jobplan on jobplan.companyId=usermaster.company_id\r\n"
+					+ "where usermaster.id=? and jobplan.status=1";
+			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql,userid);
+			for (Map<String, Object> map : rows) {
+				Dashboard dash = new Dashboard();
+				dash.setUserId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+				dash.setCompanyId(Optional.ofNullable(map.get("company_id")).map(Object::toString).orElse(""));
+				dash.setUserName(Optional.ofNullable(map.get("user_name")).map(Object::toString).orElse(""));
+				dash.setEmailId(Optional.ofNullable(map.get("user_email")).map(Object::toString).orElse(""));
+				dash.setCompanyName(Optional.ofNullable(map.get("company_Name")).map(Object::toString).orElse(""));
+				dash.setCredits(Optional.ofNullable(map.get("clicks")).map(Object::toString).orElse(""));
+				resp.setUserdetails(dash);
+			}
+			
 			response.setData(resp);
 			
 		} catch (Exception e) {
@@ -524,7 +541,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 			
 			if (Optional.ofNullable(searchReq.getMinExp()).filter(minexp -> !minexp.isEmpty()).isPresent() && Optional.ofNullable(searchReq.getMaxExp()).filter(maxp -> !maxp.isEmpty()).isPresent()) {
 				query.append(hasCondition ? " AND " : " WHERE ");
-				query.append(" carrerDetails.total_exp_years between ? and ?");
+				query.append(" CAST(CONCAT(carrerDetails.total_exp_years, '.',carrerDetails.total_exp_months) AS DECIMAL(5,2))  between ? and ? ");
 				params.add(searchReq.getMinExp());
 				params.add(searchReq.getMaxExp());
 			}
@@ -532,7 +549,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 			if(Optional.ofNullable(searchReq.getMinSal()).filter(minsal -> !minsal.isEmpty()).isPresent() && Optional.ofNullable(searchReq.getMaxSal()).filter(maxsal -> !maxsal.isEmpty()).isPresent())
 			{
 				query.append(hasCondition ? " AND " : " WHERE ");
-				query.append("carrerDetails.expected_ctc between ? and ?");
+				query.append("carrerDetails.current_ctc between ? and ?");
 				params.add(searchReq.getMinSal());
 				params.add(searchReq.getMaxSal());
 			}
