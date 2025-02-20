@@ -46,6 +46,7 @@ public class UserDetailsServiceImpl implements UserDetailsService{
 		if(roleType.equals("candidate"))
 		{
 			candidateUserMaster = getCandidateUser(username);
+			role="candidate";
 		}else if(roleType.equals("employer"))
 		{	
 			candidateUserMaster = getEmployerUser(username);
