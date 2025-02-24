@@ -56,5 +56,6 @@ public class ResponseModel {
 	private List<FolderDetails> folderCandidateDetais;
 	private Dashboard userdetails;
 	private List<Dashboard> manageUserDetails;
+	private List<Dashboard> plandetails;
 	
 }

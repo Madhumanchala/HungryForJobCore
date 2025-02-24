@@ -40,4 +40,26 @@ public class Dashboard {
 	public String password;
 	public String userAccess;
 	
+	public String date;
+	public String time;
+	public String plandetails;
+	public String expireOn;
+	public String amount;
+	public String status;
+	public String action;
+	
+	
+	public String utrNo;
+	public String utrDate;
+	public String planName;
+	public String planPrice;
+	public String planUser;
+	public String planJobPost;
+	public String planSearch;
+	public String planCV;
+	public String planValidity;
+	
+	
+	
+	
 }

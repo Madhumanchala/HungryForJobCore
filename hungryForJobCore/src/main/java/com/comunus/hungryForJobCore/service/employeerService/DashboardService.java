@@ -17,4 +17,12 @@ public interface DashboardService {
 
 	ServiceResponseWrapperModel<ResponseModel> newpassword(Dashboard dashboard);
 
+	ServiceResponseWrapperModel<ResponseModel> mySubscription(Dashboard dashboard);
+
+	ServiceResponseWrapperModel<ResponseModel> updategstnumber(Dashboard dashboard);
+
+	ServiceResponseWrapperModel<ResponseModel> renewalPlan(Dashboard dashboard);
+
+	ServiceResponseWrapperModel<ResponseModel> updatePlanDetails(Dashboard dashboard);
+
 }

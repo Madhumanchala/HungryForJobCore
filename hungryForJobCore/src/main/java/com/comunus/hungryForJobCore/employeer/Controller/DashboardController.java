@@ -55,4 +55,29 @@ public class DashboardController {
 		return ResponseEntity.ok(dashboardService.newpassword(dashboard));
 	}
 	
+	@PostMapping("/mySubscription")
+	public ResponseEntity<Object> mySubscription(@RequestBody Dashboard dashboard)
+	{
+		log.info("backend controller called  DashboardController  ===");
+		return ResponseEntity.ok(dashboardService.mySubscription(dashboard));
+	}
+	
+	@PostMapping("/updategstnumber")
+	public ResponseEntity<Object> updategstnumber(@RequestBody Dashboard dashboard)
+	{
+		log.info("backend controller called  DashboardController  ===");
+		return ResponseEntity.ok(dashboardService.updategstnumber(dashboard));
+	}
+	@PostMapping("/renewalPlan")
+	public ResponseEntity<Object> renewalPlan(@RequestBody Dashboard dashboard)
+	{
+		log.info("backend controller called  DashboardController  ===");
+		return ResponseEntity.ok(dashboardService.renewalPlan(dashboard));
+	}
+	@PostMapping("/updatePlanDetails")
+	public ResponseEntity<Object> updatePlanDetails(@RequestBody Dashboard dashboard)
+	{
+		log.info("backend controller called  DashboardController  ===");
+		return ResponseEntity.ok(dashboardService.updatePlanDetails(dashboard));
+	}
 }
