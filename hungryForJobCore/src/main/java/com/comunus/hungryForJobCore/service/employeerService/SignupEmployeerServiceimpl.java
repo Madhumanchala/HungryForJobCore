@@ -515,7 +515,10 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 				String sql1="select id,companyId,plan_id,status,validity from hfj_job_plan where companyId=(select company_id from hfj_candidate_company_master where userid=? and status=1)ORDER BY id DESC \r\n"
 						+ "LIMIT 1 OFFSET 1";
 				List<Map<String, Object>> rows1 = jdbcTemplate.queryForList(sql1,userid);
-				planstatus = rows1.get(0).get("status") != null ? rows1.get(0).get("status").toString() : "0";
+				if(!rows1.isEmpty())
+				{
+					planstatus = rows1.get(0).get("status") != null ? rows1.get(0).get("status").toString() : "0";
+				}
 				if(planstatus.equals("1"))
 				{
 					String date=Optional.ofNullable(rows1.get(0).get("validity")).map(Object:: toString).orElse("0");
