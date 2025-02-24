@@ -608,10 +608,13 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 		try {
 			String sql = "select modified_date from hfj_company_user_master where id=?";
 			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql,id);
-			String modifiedDate = Optional.ofNullable(rows.get(0).get("modified_date")).map(Object::toString).orElse(null);
-			if(modifiedDate == null)
+			if(!rows.isEmpty())
 			{
-				return newuserflag="1";
+				String modifiedDate = Optional.ofNullable(rows.get(0).get("modified_date")).map(Object::toString).orElse(null);
+				if(modifiedDate == null)
+				{
+					return newuserflag="1";
+				}
 			}
 		} catch (Exception e) {
 			// TODO: handle exception
