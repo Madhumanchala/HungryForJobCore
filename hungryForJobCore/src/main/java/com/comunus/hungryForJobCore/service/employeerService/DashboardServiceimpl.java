@@ -56,7 +56,7 @@ public class DashboardServiceimpl implements DashboardService {
 		try {
 			String query = "select companymaster.company_id,companymaster.fullName,companymaster.mobileNo,companymaster.companyName,companymaster.companyEmailId,companymaster.city,companymaster.state,\r\n"
 					+ "companymaster.pincode,companymaster.industry,companymaster.companyaddress,jobplan.gst_no,jobplan.clicks from  hfj_candidate_company_master companymaster\r\n"
-					+ "left outer join hfj_job_plan jobplan on jobplan.companyId=companymaster.company_id where companymaster.userid=? order by jobplan.id desc limit 1;";
+					+ "left outer join hfj_job_plan jobplan on jobplan.companyId=companymaster.company_id where companymaster.userid=(select company_id from hfj_company_user_master where id=?) order by jobplan.id desc limit 1;";
 			List<Map<String, Object>> queryForList = jdbcTemplate.queryForList(query,
 					companyProfileDetails.getUserId());
 			for (Map<String, Object> map : queryForList) {

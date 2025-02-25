@@ -565,6 +565,8 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 			{
 				query.append(hasCondition ? " AND " : " WHERE ");
 				query.append(" carrerDetails.notice_period between 1 and ? ");
+//				AND carrerDetails.last_working_date >= curdate()
+//				carrerDetails.serving_notice_period='YES' AND
 				params.add(searchReq.getNoticePeriod());
 			}
 			
