@@ -32,4 +32,5 @@ public class SignUp {
 	private String companyaddress;
 	private String newCompany;
 	private String userId;
+	private String companyId;
 }

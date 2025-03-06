@@ -7,10 +7,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
 import org.json.JSONObject;
-import org.json.XML;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -29,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 //import com.comunus.hungryForJobsCore.service.SignUpServiceImpl;
 
 import com.comunus.hungryForJobCore.employeer.Model.JobPosting;
-import com.comunus.hungryForJobCore.employeer.Model.Menu;
 import com.comunus.hungryForJobCore.employeer.Model.SearchReq;
 import com.comunus.hungryForJobCore.exception.CustomException;
 import com.comunus.hungryForJobCore.model.APIErrorModel;
@@ -40,6 +39,7 @@ import com.comunus.hungryForJobCore.model.ResponseModel;
 import com.comunus.hungryForJobCore.model.ServiceResponseWrapperModel;
 import com.comunus.hungryForJobCore.model.SignUp;
 import com.comunus.hungryForJobCore.service.SignUpServiceImpl;
+import com.comunus.hungryForJobCore.util.EmailUtil;
 
 import lombok.extern.log4j.Log4j2;
 
@@ -53,6 +53,9 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 	
 	@Autowired
 	SignUpServiceImpl signupService;
+	
+	@Autowired
+	EmailUtil emailUtil;
 	
 	// reused mathod by mahendra ****************** start ***************
 	public List<DropDown> fetchDetailsjob(String procName,String type)
@@ -221,6 +224,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 	public ServiceResponseWrapperModel<ResponseModel> searchCandidates(String userid) {
 		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
 		ResponseModel resp = new ResponseModel();
+		Dashboard dash = new Dashboard();
 		log.info("service called of search candidates");
 		try {
 			
@@ -232,21 +236,41 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 			resp.setPhdCourse(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAPHD"));   // fetch all the phd courses
 			resp.setFetchCompany(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAC"));  // fetch all companys
 			response.setErrors(new APIErrorModel("0000","Successfully Fetched Data"));
-			String sql="select usermaster.id,usermaster.company_id,usermaster.user_name,usermaster.user_email,usermaster.company_Name,jobplan.clicks from hfj_company_user_master  usermaster\r\n"
+			String sql="select usermaster.id,usermaster.company_id,usermaster.user_name,usermaster.user_email,usermaster.company_Name,jobplan.clicks,jobplan.searches,jobplan.job_posting from hfj_company_user_master  usermaster\r\n"
 					+ "left outer join hfj_job_plan jobplan on jobplan.companyId=usermaster.company_id\r\n"
 					+ "where usermaster.id=? and jobplan.status=1";
 			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql,userid);
 			for (Map<String, Object> map : rows) {
-				Dashboard dash = new Dashboard();
+				
 				dash.setUserId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
 				dash.setCompanyId(Optional.ofNullable(map.get("company_id")).map(Object::toString).orElse(""));
 				dash.setUserName(Optional.ofNullable(map.get("user_name")).map(Object::toString).orElse(""));
 				dash.setEmailId(Optional.ofNullable(map.get("user_email")).map(Object::toString).orElse(""));
 				dash.setCompanyName(Optional.ofNullable(map.get("company_Name")).map(Object::toString).orElse(""));
-				dash.setCredits(Optional.ofNullable(map.get("clicks")).map(Object::toString).orElse(""));
-				resp.setUserdetails(dash);
+				dash.setCredits(Optional.ofNullable(map.get("clicks")).map(Object::toString).orElse("0"));
+				dash.setPost(Optional.ofNullable(map.get("job_posting")).map(Object::toString).orElse("0"));
+				dash.setSearch(Optional.ofNullable(map.get("searches")).map(Object::toString).orElse("0"));
+				
 			}
 			
+			String sql1="select sum(points) from hfj_job_plandeductionhistory where Type='posting' and  status=0 and companyId=(select company_id from hfj_company_user_master where id=?)";
+			List<Map<String, Object>> rows1 = jdbcTemplate.queryForList(sql1,userid);
+			for (Map<String, Object> map1 : rows1) {
+				dash.setUsedPost(Optional.ofNullable(map1.get("sum(points)")).map(Object::toString).orElse("0"));
+			}
+			
+			String sql2="select sum(points) from hfj_job_plandeductionhistory where (Type='phoneNumber' or Type='resumeDownload') and companyId=(select company_id from hfj_company_user_master where id=?)";
+			List<Map<String, Object>> rows2 = jdbcTemplate.queryForList(sql2,userid);
+			for (Map<String, Object> map1 : rows2) {
+				dash.setUsedViews(Optional.ofNullable(map1.get("sum(points)")).map(Object::toString).orElse("0"));
+			}
+			
+			String sql3="select sum(points) from hfj_job_plandeductionhistory where Type='search' and  status=0 and companyId=(select company_id from hfj_company_user_master where id=?)";
+			List<Map<String, Object>> rows3 = jdbcTemplate.queryForList(sql3,userid);
+			for (Map<String, Object> map1 : rows3) {
+				dash.setUsedSearch(Optional.ofNullable(map1.get("sum(points)")).map(Object::toString).orElse("0"));
+			}
+			resp.setUserdetails(dash);
 			response.setData(resp);
 			
 		} catch (Exception e) {
@@ -530,13 +554,24 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 				params.add(searchReq.getSkill());
 			    hasCondition = true;
 			}
-
-			if (Optional.ofNullable(searchReq.getLocation()).filter(location -> !location.isEmpty()).isPresent()) {
-				query.append(hasCondition ? " AND " : " WHERE ");
-				query.append(" exists( ")
-		         .append("SELECT  1 FROM hfj_candidate_preferred_location prefLocation WHERE prefLocation.candidate_id=personalDetails.candidate_id AND FIND_IN_SET(prefLocation.location_id, ?)) ");
-//				query.append(" FIND_IN_SET(prefLocation.location_id, ?) ");
-				params.add(searchReq.getLocation());
+			
+			if("YES".equals(searchReq.getReadyToLocate()))
+			{
+				if (Optional.ofNullable(searchReq.getLocation()).filter(location -> !location.isEmpty()).isPresent()) {
+					query.append(hasCondition ? " AND " : " WHERE ");
+					query.append(" exists( ")
+			         .append("SELECT  1 FROM hfj_candidate_preferred_location prefLocation WHERE prefLocation.candidate_id=personalDetails.candidate_id AND FIND_IN_SET(prefLocation.location_id, ?)) ");
+//					query.append(" FIND_IN_SET(prefLocation.location_id, ?) ");
+					params.add(searchReq.getLocation());
+				}
+			}else
+			{
+				if (Optional.ofNullable(searchReq.getLocation()).filter(location -> !location.isEmpty()).isPresent()) {
+					query.append(hasCondition ? " AND " : " WHERE ");
+					String placeholders = searchReq.getLocationName().stream().map(loc -> "?").collect(Collectors.joining(", "));
+					query.append(" carrerDetails.current_location IN (" + placeholders + ") ");
+					params.addAll(searchReq.getLocationName());
+				}
 			}
 			
 			if (Optional.ofNullable(searchReq.getMinExp()).filter(minexp -> !minexp.isEmpty()).isPresent() && Optional.ofNullable(searchReq.getMaxExp()).filter(maxp -> !maxp.isEmpty()).isPresent()) {
@@ -564,10 +599,35 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 			if(Optional.ofNullable(searchReq.getNoticePeriod()).filter(noticePeriod -> !noticePeriod.isEmpty()).isPresent())
 			{
 				query.append(hasCondition ? " AND " : " WHERE ");
-				query.append(" carrerDetails.notice_period between 1 and ? ");
-//				AND carrerDetails.last_working_date >= curdate()
-//				carrerDetails.serving_notice_period='YES' AND
-				params.add(searchReq.getNoticePeriod());
+////				query.append(" carrerDetails.notice_period between 1 and ?  ");
+//				query.append(" ( (carrerDetails.last_working_date IS NULL AND carrerDetails.notice_period BETWEEN 1 AND ?) ")
+////			     .append(" OR (carrerDetails.last_working_date IS NOT NULL AND carrerDetails.notice_period BETWEEN 1 AND ? ")
+////			     .append(" AND carrerDetails.last_working_date <= CURRENT_DATE) ) ");
+//			     .append(" OR (carrerDetails.last_working_date IS NOT NULL AND ")
+//			     .append("DATEDIFF(CURRENT_DATE, carrerDetails.last_working_date) BETWEEN 1 AND ?");
+//				if(maxNoticePeriod == 365)
+//				{
+//					query.append(" AND carrerDetails.serving_notice_period='YES' ");
+//				}
+////				AND carrerDetails.last_working_date <= curdate()
+////				carrerDetails.serving_notice_period='YES' AND
+				String[] noticeperiod= searchReq.getNoticePeriod().split(",");
+				int maxNoticePeriod = Arrays.stream(noticeperiod)
+		                .mapToInt(Integer::parseInt)
+		                .max()
+		                .orElse(0); // Default to 0 if array is empty
+				query.append(" ( (carrerDetails.last_working_date IS NULL AND carrerDetails.notice_period BETWEEN 1 AND ?) ")
+				     .append(" OR (carrerDetails.last_working_date IS NOT NULL AND ")
+				     .append(" DATEDIFF(CURRENT_DATE, carrerDetails.last_working_date) BETWEEN 1 AND ?) ");
+
+				if (maxNoticePeriod == 365) {
+				    query.append(" AND carrerDetails.serving_notice_period='YES' ");
+				}
+
+				// Close the condition properly
+				query.append(" ) "); 
+				params.add(maxNoticePeriod);
+				params.add(maxNoticePeriod);
 			}
 			
 			if(Optional.ofNullable(searchReq.getHighestQualification()).filter(highestqualification -> !highestqualification.isEmpty()).isPresent())
@@ -612,12 +672,12 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 				params.add(searchReq.getGender());
 			}
 			
-			if(Optional.ofNullable(searchReq.getReadyToLocate()).filter(readytoLocate -> !readytoLocate.isEmpty()).isPresent())
-			{
-				query.append(hasCondition ? " AND " : " WHERE ");
-				query.append(" carrerDetails.ready_to_relocate=? ");
-				params.add(searchReq.getReadyToLocate());
-			}
+//			if(Optional.ofNullable(searchReq.getReadyToLocate()).filter(readytoLocate -> !readytoLocate.isEmpty()).isPresent())
+//			{
+//				query.append(hasCondition ? " AND " : " WHERE ");
+//				query.append(" carrerDetails.ready_to_relocate=? ");
+//				params.add(searchReq.getReadyToLocate());
+//			}
 			
 
 			query.append(" GROUP BY \r\n"
@@ -648,35 +708,220 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 		return queryForList;
 		
 	}
+	
+//	public List<Map<String, Object>> SearchCandidatetest(SearchReq searchReq) {
+//	    List<Map<String, Object>> queryForList = null;
+//	    List<Object> params = new ArrayList<>();
+//
+//	    try {
+//	        StringBuilder query = new StringBuilder();
+//	        query.append("SELECT ")
+//	             .append("personalDetails.candidate_id, ")
+//	             .append("personalDetails.candidate_name, ")
+//	             .append("personalDetails.alternate_mobile, ")
+//	             .append("CONCAT(carrerDetails.total_exp_years, '.', carrerDetails.total_exp_months, ' Years') AS totalExperience, ")
+//	             .append("carrerDetails.current_location, ")
+//	             .append("carrerDetails.current_ctc, ")
+//	             .append("carrerDetails.expected_ctc, ")
+//	             .append("personalDetails.profile_image, ")
+//	             .append("GROUP_CONCAT(DISTINCT city.city_name ORDER BY city.city_name SEPARATOR ', ') AS city_names, ")
+//	             .append("GROUP_CONCAT(DISTINCT technology.tech_name ORDER BY technology.tech_name SEPARATOR ', ') AS skills_name, ")
+//	             .append("masterCourse.course_name, ")
+//	             .append("masterInstitute.inst_name, ")
+//	             .append("educationDetails.course_end_year, ")
+//	             .append("usermaster.last_login, ")
+//	             .append("usermaster.created_date ")
+//	             .append("FROM hfj_candidate_personal_details personalDetails ")
+//	             .append("LEFT JOIN hfj_candidate_career_details carrerDetails ON carrerDetails.candidate_id = personalDetails.candidate_id ")
+//	             .append("LEFT JOIN hfj_candidate_preferred_location prefLocation ON prefLocation.candidate_id = personalDetails.candidate_id ")
+//	             .append("LEFT JOIN master_cities city ON city.city_id = prefLocation.location_id ")
+//	             .append("LEFT JOIN hfj_candidate_skills skills ON skills.candidate_id = personalDetails.candidate_id ")
+//	             .append("LEFT JOIN master_technology technology ON technology.tech_id = skills.tech_id ")
+//	             .append("LEFT JOIN hfj_candidate_education_details educationDetails ON educationDetails.candidate_id = personalDetails.candidate_id ")
+//	             .append("LEFT JOIN master_course masterCourse ON masterCourse.course_id = educationDetails.course ")
+//	             .append("LEFT JOIN master_institutes masterInstitute ON masterInstitute.inst_id = educationDetails.university ")
+//	             .append("LEFT JOIN hfj_candidate_employment_details employmentDetails ON employmentDetails.candidate_id = personalDetails.candidate_id ")
+//	             .append("LEFT JOIN hfj_master_company masterCompany ON masterCompany.id = employmentDetails.company_name ")
+//	             .append("LEFT JOIN hfj_candidate_user_master usermaster ON personalDetails.candidate_id = usermaster.candidate_id ");
+//
+//	        // Initialize condition tracking
+//	        boolean hasCondition = false;
+//
+//	        // Filter by skills
+//	        if (Optional.ofNullable(searchReq.getSkill()).filter(skill -> !skill.isEmpty()).isPresent()) {
+//	            query.append(" WHERE EXISTS (SELECT 1 FROM hfj_candidate_skills skills WHERE skills.candidate_id = personalDetails.candidate_id AND FIND_IN_SET(skills.tech_id, ?)) ");
+//	            params.add(searchReq.getSkill());
+//	            hasCondition = true;
+//	        }
+//
+//	        // Filter by location
+//	        if (Optional.ofNullable(searchReq.getLocation()).filter(location -> !location.isEmpty()).isPresent()) {
+//	            query.append(hasCondition ? " AND " : " WHERE ");
+//
+//	            if ("YES".equals(searchReq.getReadyToLocate())) {
+//	                query.append(" EXISTS (SELECT 1 FROM hfj_candidate_preferred_location prefLocation WHERE prefLocation.candidate_id = personalDetails.candidate_id AND FIND_IN_SET(prefLocation.location_id, ?)) ");
+//	                params.add(searchReq.getLocation());
+//	            } else {
+////	            	List<String> namesOfskills=searchReq.getSkillsName();
+////	                String placeholders = searchReq.getSkillsName().stream().map(loc -> "?").collect(Collectors.joining(", "));
+//////	                String skillsName = searchReq.getSkillsName().stream().map(loc -> loc).collect(Collectors.joining(", "));
+////	                query.append(" carrerDetails.current_location IN (" + placeholders + ") ");
+////	                params.addAll(namesOfskills);
+//	            	
+//	            	List<String> namesOfSkills = searchReq.getSkillsName();
+//
+//	            	if (!namesOfSkills.isEmpty()) {  // 
+//	            	    String placeholders = namesOfSkills.stream().map(s -> "?").collect(Collectors.joining(", "));
+//
+//	            	    query.append(" carrerDetails.current_location IN (" + placeholders + ") ");
+//	            	    params.addAll(namesOfSkills);  //
+//	            	}
+//	            }
+//	            hasCondition = true;
+//	        }
+//
+//	        // Filter by experience range
+//	        if (Optional.ofNullable(searchReq.getMinExp()).filter(minexp -> !minexp.isEmpty()).isPresent() &&
+//	            Optional.ofNullable(searchReq.getMaxExp()).filter(maxexp -> !maxexp.isEmpty()).isPresent()) {
+//	            query.append(hasCondition ? " AND " : " WHERE ");
+//	            query.append(" CAST(CONCAT(carrerDetails.total_exp_years, '.', carrerDetails.total_exp_months) AS DECIMAL(5,2)) BETWEEN ? AND ? ");
+//	            params.add(searchReq.getMinExp());
+//	            params.add(searchReq.getMaxExp());
+//	            hasCondition = true;
+//	        }
+//
+//	        // Filter by salary range
+//	        if (Optional.ofNullable(searchReq.getMinSal()).filter(minsal -> !minsal.isEmpty()).isPresent() &&
+//	            Optional.ofNullable(searchReq.getMaxSal()).filter(maxsal -> !maxsal.isEmpty()).isPresent()) {
+//	            query.append(hasCondition ? " AND " : " WHERE ");
+//	            query.append(" carrerDetails.current_ctc BETWEEN ? AND ? ");
+//	            params.add(searchReq.getMinSal());
+//	            params.add(searchReq.getMaxSal());
+//	            hasCondition = true;
+//	        }
+//
+//	        // Filter by company
+//	        if (Optional.ofNullable(searchReq.getCompany()).filter(company -> !company.isEmpty()).isPresent()) {
+//	            query.append(hasCondition ? " AND " : " WHERE ");
+//	            query.append(" FIND_IN_SET(employmentDetails.company_name, ?) ");
+//	            params.add(searchReq.getCompany());
+//	            hasCondition = true;
+//	        }
+//
+//	        // Filter by notice period
+//	        if (Optional.ofNullable(searchReq.getNoticePeriod()).filter(noticePeriod -> !noticePeriod.isEmpty()).isPresent()) {
+//	            query.append(hasCondition ? " AND " : " WHERE ");
+//	            query.append(" carrerDetails.notice_period BETWEEN 1 AND ? ");
+//	            params.add(searchReq.getNoticePeriod());
+//	            hasCondition = true;
+//	        }
+//
+//	        // Filter by education details
+//	        if (Optional.ofNullable(searchReq.getHighestQualification()).filter(qual -> !qual.isEmpty()).isPresent()) {
+//	            query.append(hasCondition ? " AND " : " WHERE ");
+//	            query.append(" educationDetails.qualification_type = ? ");
+//	            params.add(searchReq.getHighestQualification());
+//	            hasCondition = true;
+//	        }
+//
+//	        if (Optional.ofNullable(searchReq.getCourse()).filter(course -> !course.isEmpty()).isPresent()) {
+//	            query.append(hasCondition ? " AND " : " WHERE ");
+//	            query.append(" educationDetails.course = ? ");
+//	            params.add(searchReq.getCourse());
+//	            hasCondition = true;
+//	        }
+//
+//	        if (Optional.ofNullable(searchReq.getSpecialization()).filter(spec -> !spec.isEmpty()).isPresent()) {
+//	            query.append(hasCondition ? " AND " : " WHERE ");
+//	            query.append(" educationDetails.specialization = ? ");
+//	            params.add(searchReq.getSpecialization());
+//	            hasCondition = true;
+//	        }
+//
+//	        if (Optional.ofNullable(searchReq.getCourseType()).filter(type -> !type.isEmpty()).isPresent()) {
+//	            query.append(hasCondition ? " AND " : " WHERE ");
+//	            query.append(" educationDetails.course_type = ? ");
+//	            params.add(searchReq.getCourseType());
+//	            hasCondition = true;
+//	        }
+//
+//	        if (Optional.ofNullable(searchReq.getInstitute()).filter(inst -> !inst.isEmpty()).isPresent()) {
+//	            query.append(hasCondition ? " AND " : " WHERE ");
+//	            query.append(" educationDetails.university = ? ");
+//	            params.add(searchReq.getInstitute());
+//	            hasCondition = true;
+//	        }
+//
+//	        if (Optional.ofNullable(searchReq.getGender()).filter(gender -> !gender.isEmpty()).isPresent()) {
+//	            query.append(hasCondition ? " AND " : " WHERE ");
+//	            query.append(" personalDetails.gender = ? ");
+//	            params.add(searchReq.getGender());
+//	            hasCondition = true;
+//	        }
+//
+//	        // Grouping
+//	        query.append(" GROUP BY personalDetails.candidate_id, personalDetails.candidate_name, ")
+//	             .append(" carrerDetails.total_exp_years, carrerDetails.total_exp_months, carrerDetails.current_location, ")
+//	             .append(" carrerDetails.current_ctc, carrerDetails.expected_ctc, personalDetails.profile_image, ")
+//	             .append(" masterCourse.course_name, masterInstitute.inst_name, educationDetails.course_end_year, ")
+//	             .append(" personalDetails.alternate_mobile;");
+//
+//	        queryForList = jdbcTemplate.queryForList(query.toString(), params.toArray());
+//
+//	    } catch (Exception e) {
+//	        log.error("Error executing search query: ", e);
+//	    }
+//
+//	    return queryForList;
+//	}
+
 
 	@Override
 	public ServiceResponseWrapperModel<ResponseModel> saveJobPlan(JobPlan jobPlan) {
 		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
-
+		String status="1111";
 		try {
-			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
-			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobPlan)).addValue("flag", "saveCompanyPlan"); // save internship posting job
+			
+			String sql = "Select VALUE from hfj_master_email where KEY_NAME='jobplan.mail.subject'";
+			List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql);
+			String subject = sqlquery.get(0).get("VALUE").toString();
+			String utrdate=Arrays.stream(jobPlan.getUtrDate().split("-")).sorted((a,b) -> -1).collect(Collectors.joining("-"));
+			String sql1 = "Select VALUE from hfj_master_email where KEY_NAME='jobplan.mail.body'";
+			List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql1);
+			String body = sqlquery1.get(0).get("VALUE").toString();
+			body = body.replaceAll("<name>", jobPlan.getContactname()).replaceAll("<mobileno>", jobPlan.getMobileno())
+					.replaceAll("<companyname>", jobPlan.getCompanyname()).replaceAll("<emailId>", jobPlan.getEmailId())
+					.replaceAll("<gstno>", jobPlan.getGstNo()).replaceAll("<utrno>", jobPlan.getUtrNo())
+					.replaceAll("<utrdate>", utrdate ).replaceAll("<planname>", jobPlan.getPlanName())
+					.replaceAll("<planprice>", jobPlan.getPlanPrice());
+			
+			status=emailUtil.mailSend(jobPlan.getEmailId(), subject, body);
+			if("0000".equals(status))
+			{
+				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobPlan)).addValue("flag", "saveCompanyPlan"); // save internship posting job
 
-			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_PRICE_MASTER").execute(in);
-			log.info(out);
-			log.info(out.get("sp_status"));
-			log.info(out.get("message"));
-
-			if ((Integer) out.get("sp_status") == 0) {
-								
-				response.setErrors(new APIErrorModel("0000", "Saved Sucessfully"));
-			} else {
+				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_PRICE_MASTER").execute(in);
+				log.info(out);
 				log.info(out.get("sp_status"));
 				log.info(out.get("message"));
-				response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
-				throw new CustomException("Please Try again later!!");
+
+				if ((Integer) out.get("sp_status") == 0) {
+									
+					response.setErrors(new APIErrorModel("0000", "Saved Sucessfully"));
+				} else {
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
 			}
+			
 			
 		} catch (Exception e) {
 			e.printStackTrace();
 			response.setErrors(new APIErrorModel("1111","Error occured in service in saveJobPost"));
 			log.info("Error is occured"+e.getMessage());
-			
 			// TODO: handle exception
 		}
 		return response;

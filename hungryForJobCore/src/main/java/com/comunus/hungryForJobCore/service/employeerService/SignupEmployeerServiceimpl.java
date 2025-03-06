@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 
+import javax.servlet.http.HttpSession;
+
 import org.json.JSONObject;
 import org.json.XML;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -512,8 +514,8 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 			
 			if(flag.equals("admin"))
 			{
-				String sql1="select id,companyId,plan_id,status,validity from hfj_job_plan where companyId=(select company_id from hfj_candidate_company_master where userid=? and status=1)ORDER BY id DESC \r\n"
-						+ "LIMIT 1 OFFSET 1";
+				String sql1="select id,companyId,plan_id,status,validity from hfj_job_plan where companyId=(select company_id from hfj_candidate_company_master where userid=? and status=1) and status=1 ORDER BY id DESC \r\n"
+						+ "LIMIT 1 ";
 				List<Map<String, Object>> rows1 = jdbcTemplate.queryForList(sql1,userid);
 				if(!rows1.isEmpty())
 				{
@@ -550,8 +552,8 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 				
 			}else if(flag.equals("employeradmin"))
 			{
-				String sql1="select id,companyId,plan_id,status,validity from hfj_job_plan where companyId=(select company_id from hfj_company_user_master where id=? and status=1)ORDER BY id DESC \r\n"
-						+ "LIMIT 1 OFFSET 1";
+				String sql1="select id,companyId,plan_id,status,validity from hfj_job_plan where companyId=(select company_id from hfj_company_user_master where id=? and status=1) and status=1 ORDER BY id DESC \r\n"
+						+ "LIMIT 1 ";
 				List<Map<String, Object>> rows1 = jdbcTemplate.queryForList(sql1,userid);
 				if(!rows1.isEmpty())
 				{
@@ -588,6 +590,37 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 			}
 			else if(flag.equals("user"))
 			{
+				String sql1="select id,companyId,plan_id,status,validity from hfj_job_plan where companyId=(select company_id from hfj_company_user_master where id=? and status=1) and status=1 ORDER BY id DESC \r\n"
+						+ "LIMIT 1 ";
+				List<Map<String, Object>> rows1 = jdbcTemplate.queryForList(sql1,userid);
+				if(!rows1.isEmpty())
+				{
+					planstatus = rows1.get(0).get("status") != null ? rows1.get(0).get("status").toString() : "0";
+				}
+				if(planstatus.equals("1"))
+				{
+					String date=Optional.ofNullable(rows1.get(0).get("validity")).map(Object:: toString).orElse("0");
+					if(!date.equals("0"))
+					{
+						String dateStr = date;
+						 LocalDate givenDate = LocalDate.parse(dateStr, DateTimeFormatter.ISO_LOCAL_DATE);
+						 LocalDate today = LocalDate.now();
+						 if (givenDate.isAfter(today)) {
+					            return "1";
+					      } else if (givenDate.isBefore(today)) {
+					            return "0";
+					        } else {
+					            log.info("Anything is missing");
+					            return "0";
+					        }
+						
+					}else
+					{
+						return "0";
+					}
+					
+				}
+				
 				String sql = "select id,companyId,plan_id,status from hfj_job_plan where companyId=(select company_id from hfj_company_user_master where id=? and status=1) order by id  desc limit 1;";
 				List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql,userid);
 				for (Map<String, Object> map : rows) {
@@ -611,10 +644,12 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 		// TODO Auto-generated method stub
 		ServiceResponseWrapperModel<Signin> response = new ServiceResponseWrapperModel<>();
 		try {
-			String sql = "select company_id,userid,companyName,fullName,mobileNo,plan.clicks,companymaster.companyEmailId from hfj_candidate_company_master companymaster\r\n"
-					+ "left outer join hfj_job_plan plan on plan.companyId=companymaster.company_id where companymaster.userid=?";
+				String sql = "select company_id,userid,companyName,fullName,mobileNo,plan.clicks,companymaster.companyEmailId from hfj_candidate_company_master companymaster\r\n"
+						+ "left outer join hfj_job_plan plan on plan.companyId=companymaster.company_id where companymaster.userid=?";
+			
 //			String sql ="select company_id,userid,companyEmailId,companyName,mobileNo,fullName from hfj_candidate_company_master where userid=?";
-			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql,signup.getUserId());
+				List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql,
+						signup.getUserId()); /* signup.getCompanyId(); */
 			for (Map<String, Object> row : rows) {
 				Signin signin = new Signin();
                 signin.setCompanyId(String.valueOf(row.get("company_id")));

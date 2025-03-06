@@ -5,10 +5,14 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+
+import javax.servlet.http.HttpSession;
 
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +50,9 @@ public class DashboardServiceimpl implements DashboardService {
 
 	@Autowired
 	private EmailUtil emailUtil;
+	
+	@Autowired
+	private HttpSession session;
 
 	@Override
 	public ServiceResponseWrapperModel<companyProfiledetails> companyprofile(
@@ -53,12 +60,25 @@ public class DashboardServiceimpl implements DashboardService {
 		ServiceResponseWrapperModel<companyProfiledetails> profiledetails = new ServiceResponseWrapperModel<>();
 		List<DropDown> industryDetails = new ArrayList<>();
 		companyProfiledetails companyprofile = new companyProfiledetails();
+		List<Map<String, Object>> queryForList = new ArrayList<>();
 		try {
-			String query = "select companymaster.company_id,companymaster.fullName,companymaster.mobileNo,companymaster.companyName,companymaster.companyEmailId,companymaster.city,companymaster.state,\r\n"
-					+ "companymaster.pincode,companymaster.industry,companymaster.companyaddress,jobplan.gst_no,jobplan.clicks from  hfj_candidate_company_master companymaster\r\n"
-					+ "left outer join hfj_job_plan jobplan on jobplan.companyId=companymaster.company_id where companymaster.userid=(select company_id from hfj_company_user_master where id=?) order by jobplan.id desc limit 1;";
-			List<Map<String, Object>> queryForList = jdbcTemplate.queryForList(query,
-					companyProfileDetails.getUserId());
+			String role=session.getAttribute("querytype").toString();
+			if(role.equals("employeradmin"))
+			{
+				String query = "select companymaster.company_id,companymaster.fullName,companymaster.mobileNo,companymaster.companyName,companymaster.companyEmailId,companymaster.city,companymaster.state,\r\n"
+						+ "companymaster.pincode,companymaster.industry,companymaster.companyaddress,jobplan.gst_no,jobplan.clicks from  hfj_candidate_company_master companymaster\r\n"
+						+ "left outer join hfj_job_plan jobplan on jobplan.companyId=companymaster.company_id where companymaster.userid=(select company_id from hfj_company_user_master where id=?) order by jobplan.id desc limit 1";
+				queryForList = jdbcTemplate.queryForList(query,
+						companyProfileDetails.getUserId());
+			}else
+			{
+				String query = "select companymaster.company_id,companymaster.fullName,companymaster.mobileNo,companymaster.companyName,companymaster.companyEmailId,companymaster.city,companymaster.state,\r\n"
+						+ "companymaster.pincode,companymaster.industry,companymaster.companyaddress,jobplan.gst_no,jobplan.clicks from  hfj_candidate_company_master companymaster\r\n"
+						+ "left outer join hfj_job_plan jobplan on jobplan.companyId=companymaster.company_id where companymaster.userid=? order by jobplan.id desc limit 1";
+				queryForList = jdbcTemplate.queryForList(query,
+						companyProfileDetails.getUserId());
+			}
+			
 			for (Map<String, Object> map : queryForList) {
 //				companyProfiledetails companydetails = new companyProfiledetails();
 				companyprofile
@@ -142,6 +162,8 @@ public class DashboardServiceimpl implements DashboardService {
 	public ServiceResponseWrapperModel<ResponseModel> createusers(Dashboard dashboard) {
 		// TODO Auto-generated method stub
 		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		String status="1111";
+		String countadmin="1111";
 		try {
 			if (dashboard.getType().equals("createusers")) {
 				String password = "hungryforjob@123";
@@ -153,18 +175,52 @@ public class DashboardServiceimpl implements DashboardService {
 					response.setErrors(new APIErrorModel("1010", "Already Email is Existed"));
 					return response;
 				}
+				
+//				  countadmin = jdbcTemplate.queryForObject(
+//						"SELECT Password FROM hfj_candidate_company_master WHERE companyEmailId = ? ", String.class,
+//						dashboard.getEmailId());
+				  List<String> passwordadmin = jdbcTemplate.queryForList(
+						    "SELECT Password FROM hfj_candidate_company_master WHERE companyEmailId = ?", 
+						    String.class, 
+						    dashboard.getEmailId()
+						);
+				countadmin = passwordadmin.isEmpty() ? "1111" : passwordadmin.get(0);
+				if(!countadmin.equals("1111"))
+				{
+					dashboard.setPassword(countadmin);
+					SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+					SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
+							.addValue("flag", "createusers");
 
-				String sql = "Select VALUE from hfj_master_email where KEY_NAME='user.mail.subject'";
-				List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql);
-				String subject = sqlquery.get(0).get("VALUE").toString();
-				subject = subject.replaceAll("<name>", "Hungryforjob Credtionals");
+					Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+					log.info(out);
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
 
-				String sql1 = "Select VALUE from hfj_master_email where KEY_NAME='user.mail.body'";
-				List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql1);
-				String body = sqlquery1.get(0).get("VALUE").toString();
-				body = body.replaceAll("<password>", password).replaceAll("<username>", dashboard.getEmailId());
+					if ((Integer) out.get("sp_status") == 0) {
+						response.setErrors(new APIErrorModel("0000", "created a user sucessfully"));
+					} else {
+						log.info(out.get("sp_status"));
+						log.info(out.get("message"));
+						response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+						throw new CustomException("Please Try again later!!");
+					}
+					return response;
+				}else
+				{
+					String sql = "Select VALUE from hfj_master_email where KEY_NAME='user.mail.subject'";
+					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql);
+					String subject = sqlquery.get(0).get("VALUE").toString();
+					subject = subject.replaceAll("<name>", "Hungryforjob Credtionals");
 
-				String status = emailUtil.mailSend(dashboard.getEmailId(), subject, body);
+					String sql1 = "Select VALUE from hfj_master_email where KEY_NAME='user.mail.body'";
+					List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql1);
+					String body = sqlquery1.get(0).get("VALUE").toString();
+					body = body.replaceAll("<password>", password).replaceAll("<username>", dashboard.getEmailId());
+
+					status = emailUtil.mailSend(dashboard.getEmailId(), subject, body);
+				}
+				
 				if (status.equals("0000")) {
 					String passwordencode = passwordEncoder.encode(password);
 					String encrypt = encryptUtil.encrypt(passwordencode);
@@ -190,6 +246,15 @@ public class DashboardServiceimpl implements DashboardService {
 					response.setErrors(new APIErrorModel("1010", "Please Enter Valid Email Address "));
 				}
 			} else if (dashboard.getType().equals("updateusers")) {
+				Integer count = jdbcTemplate.queryForObject(
+						"SELECT COUNT(*) FROM hfj_company_user_master WHERE user_email = ?", Integer.class,
+						dashboard.getEmailId());
+
+				if (count != null && count > 0) {
+					response.setErrors(new APIErrorModel("1010", "Already Email is Existed"));
+					return response;
+				}
+				
 				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
 				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
 						.addValue("flag", "updateusers");
@@ -233,6 +298,7 @@ public class DashboardServiceimpl implements DashboardService {
 		} catch (Exception e) {
 			// TODO: handle exception
 			e.printStackTrace();
+			response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
 			log.info("Exception is occured ===== " + e.getMessage());
 		}
 		return response;
@@ -364,6 +430,7 @@ public class DashboardServiceimpl implements DashboardService {
 				for (Map<String, Object> map : resultSet) {
 					Dashboard dash = new Dashboard();
 					dash.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+					dash.setPlanId(Optional.ofNullable(map.get("plan_id")).map(Object::toString).orElse(""));
 					dash.setDate(Optional.ofNullable(map.get("created_date")).map(Object::toString).orElse(""));
 					if (!dash.getDate().equals("")) {
 						String dateTimeString = dash.getDate();
@@ -544,24 +611,45 @@ public class DashboardServiceimpl implements DashboardService {
 	public ServiceResponseWrapperModel<ResponseModel> updatePlanDetails(Dashboard dashboard) {
 		// TODO Auto-generated method stub
 		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		String status="1111";
 		try {
 			
-			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
-			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
-					.addValue("flag", "updateplandetails");
+			String sql = "Select VALUE from hfj_master_email where KEY_NAME='jobplanupdate.mail.body'";
+			List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql);
+			String subject = sqlquery.get(0).get("VALUE").toString();
+			String utrdate=Arrays.stream(dashboard.getUtrDate().split("-")).sorted((a,b) -> -1).collect(Collectors.joining("-"));
+			String sql1 = "Select VALUE from hfj_master_email where KEY_NAME='jobplan.mail.body'";
+			List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql1);
+			String body = sqlquery1.get(0).get("VALUE").toString();
+			body = body.replaceAll("<name>", Optional.ofNullable(dashboard.getUserName()).orElse("") ).replaceAll("<mobileno>", Optional.ofNullable(dashboard.getMobileNo()).orElse(""))
+					.replaceAll("<companyname>",Optional.ofNullable(dashboard.getCompanyName()).orElse("")).replaceAll("<emailId>", Optional.ofNullable(dashboard.getEmailId()).orElse("") )
+					.replaceAll("<gstno>", Optional.ofNullable(dashboard.getGstno()).orElse("") ).replaceAll("<utrno>", Optional.ofNullable(dashboard.getUtrNo()).orElse(""))
+					.replaceAll("<utrdate>",Optional.ofNullable(dashboard.getUtrDate()).orElse("")).replaceAll("<planname>",Optional.ofNullable(dashboard.getPlanName()).orElse(""))
+					.replaceAll("<planprice>",Optional.ofNullable(dashboard.getPlanPrice()).orElse(""));
+			status=emailUtil.mailSend(dashboard.getEmailId(), subject, body);
+			if("0000".equals(status))
+			{
+				dashboard.setUtrDate(utrdate);
+				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
+						.addValue("flag", "updateplandetails");
 
-			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
-			log.info(out);
-			log.info(out.get("sp_status"));
-			log.info(out.get("message"));
-
-			if ((Integer) out.get("sp_status") == 0) {
-				response.setErrors(new APIErrorModel("0000", "updated succesfully"));
-			} else {
+				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+				log.info(out);
 				log.info(out.get("sp_status"));
 				log.info(out.get("message"));
-				response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
-				throw new CustomException("Please Try again later!!");
+
+				if ((Integer) out.get("sp_status") == 0) {
+					response.setErrors(new APIErrorModel("0000", "updated succesfully"));
+				} else {
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
+			}else
+			{
+				response.setErrors(new APIErrorModel("1010", "Email error"));
 			}
 			
 		} catch (Exception e) {

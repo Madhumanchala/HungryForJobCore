@@ -12,8 +12,11 @@ import org.springframework.stereotype.Component;
 
 import com.comunus.hungryForJobCore.config.Configs;
 
+import lombok.extern.log4j.Log4j2;
+
 
 @Component
+@Log4j2
 public class EmailUtil {
 
 
@@ -45,6 +48,7 @@ public class EmailUtil {
 				}
 		} catch (Exception mex) {
 			mex.printStackTrace();
+			log.info("Exception in occured === "+mex.getMessage());
 			status="1111";
 		}
 		return status;
@@ -70,6 +74,7 @@ public class EmailUtil {
 				}
 		} catch (Exception mex) {
 			mex.printStackTrace();
+			log.info("Exception is Occured ==== "+mex.getMessage());
 			status="1111";
 		}
 		return status;

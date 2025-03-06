@@ -35,6 +35,14 @@ public class Dashboard {
 	public String city;
 	public String credits;
 	
+	public String post;
+	public String usedPost;
+	public String search;
+	public String usedSearch;
+	public String cvViews;
+	public String usedViews;
+	
+	
 	public String userName;
 	public String roleName;
 	public String password;
@@ -58,6 +66,7 @@ public class Dashboard {
 	public String planSearch;
 	public String planCV;
 	public String planValidity;
+	public String planId;
 	
 	
 	

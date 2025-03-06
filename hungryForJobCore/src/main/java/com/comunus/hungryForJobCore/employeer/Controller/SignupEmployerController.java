@@ -87,7 +87,5 @@ public class SignupEmployerController {
 		return ResponseEntity.ok(signupServiceimpl.getplanDetails(signin));
 	}
 	
-	
-	
 
 }

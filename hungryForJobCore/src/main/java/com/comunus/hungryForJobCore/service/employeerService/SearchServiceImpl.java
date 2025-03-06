@@ -28,6 +28,7 @@ import com.comunus.hungryForJobCore.employeer.Model.DeductionPoints;
 import com.comunus.hungryForJobCore.employeer.Model.SearchReq;
 import com.comunus.hungryForJobCore.employeer.Model.SearchRequest;
 import com.comunus.hungryForJobCore.employeer.Model.SearchResp;
+import com.comunus.hungryForJobCore.employeer.Model.managesearchmodel;
 import com.comunus.hungryForJobCore.exception.CustomException;
 import com.comunus.hungryForJobCore.model.APIErrorModel;
 import com.comunus.hungryForJobCore.model.ResponseModel;
@@ -70,13 +71,13 @@ public class SearchServiceImpl implements SearchService {
 		ServiceResponseWrapperModel<SearchResp> response = new ServiceResponseWrapperModel<>();
 		SearchResp resp = new SearchResp();
 		ResponseModel responseModel = new ResponseModel();
-		List<String> candidateId = new ArrayList<>();
+//		List<String> candidateId = new ArrayList<>();
 //		Map<String, Map<String,String>> searchfilter = new HashMap<>();
-		Map<String, Map<String, List<String>>> resultData = new HashMap<>();
-		List<SearchReq> searchData = new ArrayList<>();
-		List<String> skillsName = new ArrayList<>();
-		SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
-		SqlParameterSource in = null;
+//		Map<String, Map<String, List<String>>> resultData = new HashMap<>();
+//		List<SearchReq> searchData = new ArrayList<>();
+//		List<String> skillsName = new ArrayList<>();
+//		SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+//		SqlParameterSource in = null;
 
 		log.info(" data =====" + searchReq.toString());
 		try {
@@ -109,6 +110,7 @@ public class SearchServiceImpl implements SearchService {
 			List<Map<String,Object>> searchlocation= jobPostingServiceImpl.SearchSkill(searchReq,"location");
 			List<Map<String,Object>> searchcourse= jobPostingServiceImpl.SearchSkill(searchReq,"course");
 			List<Map<String,Object>> searchuniversity= jobPostingServiceImpl.SearchSkill(searchReq,"university");
+			
 
 			log.info("Skills is ===== "+ searchSkill);
 			
@@ -130,7 +132,7 @@ public class SearchServiceImpl implements SearchService {
 					.map(university -> university != null ? (String) university.get("inst_name"): null)
 					.filter(Objects::nonNull)
 					.collect(Collectors.toList());
-
+			searchReq.setLocationName(locationName);
 			List<Map<String, Object>> searchCandidate = jobPostingServiceImpl.SearchCandidatetest(searchReq);
 			log.info("Candidate id is ==================== " + searchCandidate);
 			responseModel.setJobPostingSkills(jobPostingServiceImpl.fetchDetailsjob("HFJ_JOB_POSTING_DETAILS", "FAS")); 
@@ -265,58 +267,89 @@ public class SearchServiceImpl implements SearchService {
 	public List<SearchReq> processCandidates1(List<Map<String, Object>> searchCandidates, List<String> skillsName,SearchReq searchCand,List<String> location,List<String> courses, List<String> universityName)
 			throws Exception {
 		List<SearchReq> searchData = new ArrayList<>();
-
-		for (Map<String, Object> map : searchCandidates) {
-			
-			// Create a new SearchReq object for each candidate
-			SearchReq search = new SearchReq();
-			String SQL_SEARCH_candidate = 
-				        "select count(candidateId) from hfj_job_planDeductionHistory where type='phoneNumber' and companyId=? and candidateId=?";
-			Integer count = jdbcTemplate.queryForObject(SQL_SEARCH_candidate, new Object[]{searchCand.getCompanyId(), map.get("candidate_id")}, Integer.class);			
-			if(count>0)
-			{
-				search.setTickMark("1");
-			}else
-			{
-				search.setTickMark("0");
-			}
-			
-			String SQL_VIEW_COUNT = "select count(candidateId) from hfj_job_planDeductionHistory where type='phoneNumber' and candidateId=?";
-			Integer viewsCount = jdbcTemplate.queryForObject(SQL_VIEW_COUNT, new Object[]{map.get("candidate_id")}, Integer.class);			
-			search.setViewCount(String.valueOf(viewsCount));
-			String SQL_DOWNLOAD_COUNT = "select count(candidateId) from hfj_job_planDeductionHistory where type='resumeDownload' and candidateId=?";
-			Integer downloadCount = jdbcTemplate.queryForObject(SQL_DOWNLOAD_COUNT, new Object[]{map.get("candidate_id")}, Integer.class);			
-			search.setViewCount(String.valueOf(viewsCount));
-			search.setDownloadCount(String.valueOf(downloadCount));
-			search.setSearchId(Optional.ofNullable(map.get("candidate_id")).map(Object::toString).orElse(""));
-			search.setSearchName(Optional.ofNullable(map.get("candidate_name")).map(Object::toString).orElse(""));
-			search.setSearchMobileNumber(Optional.ofNullable(map.get("alternate_mobile")).map(Object::toString).orElse(""));
-			search.setSearchCurrentLocation(Optional.ofNullable(map.get("current_location")).map(Object::toString).orElse(""));
-			search.setSearchMinExp("0");
-			search.setSearchMaxExp(Optional.ofNullable(map.get("totalExperience")).map(Object::toString).orElse("0 Years"));																			// experience
-			search.setSearchMinSal("0.0");
-			String maxCtc=(Optional.ofNullable(map.get("expected_ctc")).map(Object::toString)).orElse("0.0");
-			double expectedSalary = Double.parseDouble(maxCtc);
-			String formattedSalary = formatSalary(expectedSalary);
-			search.setSearchMaxSal(formattedSalary);
-			search.setSearchPreferedLocation(getFormattedTechSkills(Optional.ofNullable(map.get("city_names")).map(Object::toString).orElse("Not Available"),location));
-			search.setSearchCourse(getFormattedTechSkills(Optional.ofNullable(map.get("course_name")).map(Object::toString).orElse("Not Available"),courses));
-			search.setSearchUniversity(getFormattedInstitute(Optional.ofNullable(map.get("inst_name")).map(Object::toString).orElse(""),universityName));
-			search.setSearchEndYearOfCourse(Optional.ofNullable(map.get("course_end_year")).map(Object::toString).orElse(null));
-			search.setSearchKeySkills(getFormattedTechSkills(Optional.ofNullable(map.get("skills_name")).map(Object::toString).orElse(""), skillsName)); // Highlight skills if they exist in `skillsName`
-			byte[] profileImage=Optional.ofNullable(map.get("profile_image")).map(obj->(byte[])obj).orElse(new byte[0]);
-			String base64ProfileImage = new String(Base64.encodeBase64(profileImage), "UTF-8");
-			search.setSearchImage(base64ProfileImage); // Base64 encoded image
-			search.setSearchSimilarProfiles(Optional.ofNullable(searchCandidates).map(list->list.size()+" similar profiles").orElse("0 similar profiles"));
-			search.setLastlogin(Optional.ofNullable(map.get("last_login")).map(Object:: toString).orElse(null));
-			search.setCreatedDate(Optional.ofNullable(map.get("created_date")).map(Object::toString).orElse(null));
-			boolean status=false;
-			if(searchCand.getActivein() != null)
-			{
-				if(search.getLastlogin() != null)
+		
+		if(searchCandidates.size() > 0)
+		{
+			for (Map<String, Object> map : searchCandidates) {
+				
+				// Create a new SearchReq object for each candidate
+				SearchReq search = new SearchReq();
+				String SQL_SEARCH_candidate = 
+					        "select count(candidateId) from hfj_job_planDeductionHistory where type='phoneNumber' and companyId=? and candidateId=?";
+				Integer count = jdbcTemplate.queryForObject(SQL_SEARCH_candidate, new Object[]{searchCand.getCompanyId(), map.get("candidate_id")}, Integer.class);			
+				if(count>0)
 				{
-					status= getlastgoin(search.getLastlogin(),searchCand.getActivein());
-					if(status == true)
+					search.setTickMark("1");
+				}else
+				{
+					search.setTickMark("0");
+				}
+				
+				String SQL_VIEW_COUNT = "select count(candidateId) from hfj_job_planDeductionHistory where type='phoneNumber' and candidateId=?";
+				Integer viewsCount = jdbcTemplate.queryForObject(SQL_VIEW_COUNT, new Object[]{map.get("candidate_id")}, Integer.class);			
+				search.setViewCount(String.valueOf(viewsCount));
+				String SQL_DOWNLOAD_COUNT = "select count(candidateId) from hfj_job_planDeductionHistory where type='resumeDownload' and candidateId=?";
+				Integer downloadCount = jdbcTemplate.queryForObject(SQL_DOWNLOAD_COUNT, new Object[]{map.get("candidate_id")}, Integer.class);			
+				search.setViewCount(String.valueOf(viewsCount));
+				search.setDownloadCount(String.valueOf(downloadCount));
+				search.setSearchId(Optional.ofNullable(map.get("candidate_id")).map(Object::toString).orElse(""));
+				search.setSearchName(Optional.ofNullable(map.get("candidate_name")).map(Object::toString).orElse(""));
+				search.setSearchMobileNumber(Optional.ofNullable(map.get("alternate_mobile")).map(Object::toString).orElse(""));
+				search.setSearchCurrentLocation(Optional.ofNullable(map.get("current_location")).map(Object::toString).orElse(""));
+				search.setSearchMinExp("0");
+				search.setSearchMaxExp(Optional.ofNullable(map.get("totalExperience")).map(Object::toString).orElse("0 Years"));																			// experience
+				search.setSearchMinSal("0.0");
+				String maxCtc=(Optional.ofNullable(map.get("expected_ctc")).map(Object::toString)).orElse("0.0");
+				double expectedSalary = Double.parseDouble(maxCtc);
+				String formattedSalary = formatSalary(expectedSalary);
+				search.setSearchMaxSal(formattedSalary);
+				search.setSearchPreferedLocation(getFormattedTechSkills(Optional.ofNullable(map.get("city_names")).map(Object::toString).orElse("Not Available"),location));
+				search.setSearchCourse(getFormattedTechSkills(Optional.ofNullable(map.get("course_name")).map(Object::toString).orElse("Not Available"),courses));
+				search.setSearchUniversity(getFormattedInstitute(Optional.ofNullable(map.get("inst_name")).map(Object::toString).orElse(""),universityName));
+				search.setSearchEndYearOfCourse(Optional.ofNullable(map.get("course_end_year")).map(Object::toString).orElse(null));
+				search.setSearchKeySkills(getFormattedTechSkills(Optional.ofNullable(map.get("skills_name")).map(Object::toString).orElse(""), skillsName)); // Highlight skills if they exist in `skillsName`
+				byte[] profileImage=Optional.ofNullable(map.get("profile_image")).map(obj->(byte[])obj).orElse(new byte[0]);
+				String base64ProfileImage = new String(Base64.encodeBase64(profileImage), "UTF-8");
+				search.setSearchImage(base64ProfileImage); // Base64 encoded image
+				search.setSearchSimilarProfiles(Optional.ofNullable(searchCandidates).map(list->list.size()+" similar profiles").orElse("0 similar profiles"));
+				search.setLastlogin(Optional.ofNullable(map.get("last_login")).map(Object:: toString).orElse(null));
+				search.setCreatedDate(Optional.ofNullable(map.get("created_date")).map(Object::toString).orElse(null));
+				boolean status=false;
+				if(searchCand.getActivein() != null)
+				{
+					if(search.getLastlogin() != null)
+					{
+						status= getlastgoin(search.getLastlogin(),searchCand.getActivein());
+						if(status == true)
+						{
+							String inputDate = search.getLastlogin().split("T")[0];
+							DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+						    DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
+						    
+						    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
+					        String formattedDate = date.format(outputFormatter);
+					        search.setLastActive(formattedDate);
+					        searchData.add(search);
+						}
+						
+					}else
+					{
+						status= getlastgoin(search.getCreatedDate(),searchCand.getActivein());
+						if(status == true)
+						{
+							String inputDate = search.getCreatedDate().split("T")[0];
+							DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+						    DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
+						    
+						    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
+					        String formattedDate = date.format(outputFormatter);
+					        search.setLastActive(formattedDate);
+					        searchData.add(search);
+						}
+					}
+				}else
+				{
+					if(search.getLastlogin() != null)
 					{
 						String inputDate = search.getLastlogin().split("T")[0];
 						DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -325,13 +358,8 @@ public class SearchServiceImpl implements SearchService {
 					    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
 				        String formattedDate = date.format(outputFormatter);
 				        search.setLastActive(formattedDate);
-				        searchData.add(search);
-					}
-					
-				}else
-				{
-					status= getlastgoin(search.getCreatedDate(),searchCand.getActivein());
-					if(status == true)
+						
+					}else
 					{
 						String inputDate = search.getCreatedDate().split("T")[0];
 						DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -340,35 +368,14 @@ public class SearchServiceImpl implements SearchService {
 					    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
 				        String formattedDate = date.format(outputFormatter);
 				        search.setLastActive(formattedDate);
-				        searchData.add(search);
 					}
+					searchData.add(search);
 				}
-			}else
-			{
-				if(search.getLastlogin() != null)
-				{
-					String inputDate = search.getLastlogin().split("T")[0];
-					DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-				    DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
-				    
-				    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
-			        String formattedDate = date.format(outputFormatter);
-			        search.setLastActive(formattedDate);
-					
-				}else
-				{
-					String inputDate = search.getCreatedDate().split("T")[0];
-					DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-				    DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
-				    
-				    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
-			        String formattedDate = date.format(outputFormatter);
-			        search.setLastActive(formattedDate);
-				}
-				searchData.add(search);
+				
 			}
-			
 		}
+
+		
 
 		return searchData;
 	}
@@ -631,4 +638,93 @@ public class SearchServiceImpl implements SearchService {
 		return response;
 	}
 	// shahrukh
+
+	@Override
+	public ServiceResponseWrapperModel<SearchResp> managesearchdetails(managesearchmodel managesearch) {
+		// TODO Auto-generated method stub
+		ServiceResponseWrapperModel<SearchResp> response = new ServiceResponseWrapperModel<>();
+		SearchResp resp = new SearchResp();
+		List<managesearchmodel> savedDetails = new ArrayList<>();
+		try {
+			
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(managesearch)).addValue("flag", "fetchsavesearchdetails");
+			
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_SEARCH_INUP").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			
+			if ((Integer) out.get("sp_status") == 0) {
+				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
+				for (Map<String, Object> map : resultSet) {
+					managesearchmodel searchmodel = new managesearchmodel();
+					searchmodel.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+					searchmodel.setFoldername(Optional.ofNullable(map.get("name")).map(Object::toString).orElse(""));
+					searchmodel.setCreatedDate(Optional.ofNullable(map.get("formattedDate")).map(Object::toString).map(date-> "Created on "+date).orElse(""));
+					searchmodel.setSavedSkills(Optional.ofNullable(map.get("skills")).map(Object::toString).orElse(""));
+					searchmodel.setSavedMinExp(Optional.ofNullable(map.get("minExperience")).map(Object::toString).orElse(""));
+					searchmodel.setSavedMaxExp(Optional.ofNullable(map.get("maxExperience")).map(Object::toString).orElse(""));
+					searchmodel.setSavedLocation(Optional.ofNullable(map.get("location")).map(Object::toString).orElse(""));
+					searchmodel.setSavedMinSalary(Optional.ofNullable(map.get("minSalary")).map(Object::toString).orElse(""));
+					searchmodel.setSavedMaxSalary(Optional.ofNullable(map.get("maxSalary")).map(Object::toString).orElse(""));
+					searchmodel.setSavedCompany(Optional.ofNullable(map.get("company")).map(Object::toString).orElse(""));
+					searchmodel.setSavedNoticePeriod(Optional.ofNullable(map.get("noticePeriod")).map(Object::toString).orElse(""));
+					searchmodel.setSavedHighestQualification(Optional.ofNullable(map.get("higheshQualification")).map(Object::toString).orElse(""));
+					searchmodel.setSavedCourse(Optional.ofNullable(map.get("specialization")).map(Object::toString).orElse(""));
+					searchmodel.setSavedCourseType(Optional.ofNullable(map.get("courseType")).map(Object::toString).orElse(""));
+					searchmodel.setSavedInstitute(Optional.ofNullable(map.get("institute")).map(Object::toString).orElse(""));
+					searchmodel.setSavedGender(Optional.ofNullable(map.get("gender")).map(Object::toString).orElse(""));
+					searchmodel.setSavedReadyToLocate(Optional.ofNullable(map.get("isReadyTolocate")).map(Object::toString).orElse(""));
+					savedDetails.add(searchmodel);
+				}
+				resp.setManageSearchDetails(savedDetails);
+				response.setData(resp);
+				response.setErrors(new APIErrorModel("0000", "Saved Sucessfully"));
+			}
+		}catch (Exception e) {
+				// TODO: handle exception
+				e.printStackTrace();
+				log.info("Exception is occured ========== "+e.getMessage());
+				response.setErrors(new APIErrorModel("1111", "Saved Sucessfully"));
+		}
+		return response;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> updatesavesearchdetails(managesearchmodel managesearchdetails) {
+
+		// TODO Auto-generated method stub
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		try {
+			
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);// add Existing folder to candidate Id
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(managesearchdetails)).addValue("flag", managesearchdetails.getType());
+			
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_SEARCH_INUP").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			
+			if ((Integer) out.get("sp_status") == 0) {
+				
+				response.setErrors(new APIErrorModel("0000", "Saved Sucessfully"));
+			} else {
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+				throw new CustomException("Please Try again later!!");
+			}
+
+
+			
+		} catch (Exception e) {
+			// TODO: handle exception
+			e.printStackTrace();
+		}
+		return response;
+	
+	}
+	
+	
 }

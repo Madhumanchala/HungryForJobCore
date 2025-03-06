@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.comunus.hungryForJobCore.employeer.Model.DeductionPoints;
 import com.comunus.hungryForJobCore.employeer.Model.SearchReq;
 import com.comunus.hungryForJobCore.employeer.Model.SearchRequest;
+import com.comunus.hungryForJobCore.employeer.Model.managesearchmodel;
 import com.comunus.hungryForJobCore.exception.CustomException;
 import com.comunus.hungryForJobCore.service.employeerService.SearchService;
 
@@ -67,9 +68,22 @@ public class SearchController {
 	// sharjrukh
 	@PostMapping(path = "/searchEmail")
 	public ResponseEntity<Object> searchEmail(@RequestBody SearchRequest data) throws CustomException {
-		log.info("Inside deductPoints");
+		log.info("Inside searchEmail");
 		return ResponseEntity.ok(searchService.searchByEmail(data));
 	}
 	// sharjrukh
 
+	@PostMapping("/managesearchdetails")
+	public ResponseEntity<Object> managesearchdetails(@RequestBody managesearchmodel managesearchdetails) throws CustomException
+	{
+		log.info("inside managesearchdetails");
+		return ResponseEntity.ok(searchService.managesearchdetails(managesearchdetails));
+	}
+	
+	@PostMapping("/updatesavesearchdetails")
+	public ResponseEntity<Object> updatesavesearchdetails(@RequestBody managesearchmodel managesearchdetails) throws CustomException
+	{
+		log.info("inside updatesavesearchdetails");
+		return ResponseEntity.ok(searchService.updatesavesearchdetails(managesearchdetails));
+	}
 }
