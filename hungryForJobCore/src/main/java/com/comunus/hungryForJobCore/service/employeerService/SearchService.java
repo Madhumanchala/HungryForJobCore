@@ -33,6 +33,8 @@ public interface SearchService {
 
 	public ServiceResponseWrapperModel<ResponseModel> updatesavesearchdetails(managesearchmodel managesearchdetails);
 
+	public ServiceResponseWrapperModel<ResponseModel> addComments(SearchReq searchreq);
+
 
 
 }

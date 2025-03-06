@@ -1,6 +1,7 @@
 package com.comunus.hungryForJobCore.service.employeerService;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -290,6 +291,27 @@ public class SearchServiceImpl implements SearchService {
 				search.setViewCount(String.valueOf(viewsCount));
 				String SQL_DOWNLOAD_COUNT = "select count(candidateId) from hfj_job_planDeductionHistory where type='resumeDownload' and candidateId=?";
 				Integer downloadCount = jdbcTemplate.queryForObject(SQL_DOWNLOAD_COUNT, new Object[]{map.get("candidate_id")}, Integer.class);			
+				
+				String SQL_VIEW_COMMENT = "SELECT comments,created_date FROM hfj_employer_comment where companyId=? and candidateId=?";
+				List<Map<String, Object>> rows = jdbcTemplate.queryForList(SQL_VIEW_COMMENT, searchCand.getCompanyId(),map.get("candidate_id"));
+				List<Map<String, String>> commentDetails = new ArrayList<>();
+				for (Map<String, Object> data : rows) {
+					String comment = data.get("comments").toString();
+					String date=data.get("created_date").toString();
+					
+					date=date.replace("T"," ");
+					DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+					LocalDateTime dateTime = LocalDateTime.parse(date, inputFormatter);
+					
+					DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd-MMM-yyyy hh:mma");
+					String formattedDateTime = dateTime.format(outputFormatter);
+					
+					HashMap<String, String> commentMap = new HashMap<>();
+					commentMap.put("comment", comment);
+					commentMap.put("date", formattedDateTime.toLowerCase());
+					commentDetails.add(commentMap);
+				}
+				search.setDetailsComment(commentDetails);
 				search.setViewCount(String.valueOf(viewsCount));
 				search.setDownloadCount(String.valueOf(downloadCount));
 				search.setSearchId(Optional.ofNullable(map.get("candidate_id")).map(Object::toString).orElse(""));
@@ -724,6 +746,39 @@ public class SearchServiceImpl implements SearchService {
 		}
 		return response;
 	
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> addComments(SearchReq searchreq) {
+		// TODO Auto-generated method stub
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		try {
+			
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);// add Existing folder to candidate Id
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(searchreq)).addValue("flag", "addcomments");
+			
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_SEARCH_INUP").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			
+			if ((Integer) out.get("sp_status") == 0) {
+				
+				response.setErrors(new APIErrorModel("0000", "Saved Sucessfully"));
+			} else {
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+				throw new CustomException("Please Try again later!!");
+			}
+			
+		} catch (Exception e) {
+			// TODO: handle exception
+			e.printStackTrace();
+			response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+			log.info("Exception is occured === "+e.getMessage());
+		}
+		return response;
 	}
 	
 	

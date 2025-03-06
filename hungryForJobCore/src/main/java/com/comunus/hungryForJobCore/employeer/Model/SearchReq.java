@@ -2,6 +2,7 @@ package com.comunus.hungryForJobCore.employeer.Model;
 
 
 import java.util.List;
+import java.util.Map;
 
 import lombok.Data;
 
@@ -56,8 +57,10 @@ public class SearchReq {
 	private String folderId;
 	private String candidateId;
 	private String folderName;
+	
 	private String techid;
 	private List<String> LocationName;
-	
+	private String comments;
+	private List<Map<String, String>> detailsComment;
 	
 }

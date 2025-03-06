@@ -12,6 +12,7 @@ import com.comunus.hungryForJobCore.employeer.Model.SearchReq;
 import com.comunus.hungryForJobCore.employeer.Model.SearchRequest;
 import com.comunus.hungryForJobCore.employeer.Model.managesearchmodel;
 import com.comunus.hungryForJobCore.exception.CustomException;
+import com.comunus.hungryForJobCore.model.ResponseModel;
 import com.comunus.hungryForJobCore.service.employeerService.SearchService;
 
 /*import com.comunus.hungryForJobsCore.employeer.Model.DeductionPoints;
@@ -85,5 +86,12 @@ public class SearchController {
 	{
 		log.info("inside updatesavesearchdetails");
 		return ResponseEntity.ok(searchService.updatesavesearchdetails(managesearchdetails));
+	}
+	
+	@PostMapping("/addcomments")
+	public ResponseEntity<Object> addcomments(@RequestBody SearchReq searchreq)
+	{
+		log.info("inside addcomments");
+		return ResponseEntity.ok(searchService.addComments(searchreq));
 	}
 }
