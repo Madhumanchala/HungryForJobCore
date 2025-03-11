@@ -102,8 +102,8 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 					JSONObject json = new JSONObject();
 					json.put("email", employerSignup.getCompanyEmailId());
 					json.put("randomNumber", randomNo);
-					String xml = XML.toString(json);
-					in.addValue("signupXml", xml);
+//					String xml = XML.toString(json);
+					in.addValue("signupXml", json);
 					in.addValue("AttachmentData", "");
 					in.addValue("Type", "insertOtpSignUp");
 					log.info("::::LLLL" + in);
@@ -187,8 +187,8 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 							String encryptPassword=encryptUtil.encrypt(passwordEncode);
 							json.put("password", encryptPassword);
 
-							String xml = XML.toString(json);
-							in.addValue("signupXml", xml);
+//							String xml = XML.toString(json);
+							in.addValue("signupXml", json);
 							in.addValue("Type", "insertCompanyDetails");
 							log.info("::::LLLL" + in);
 							Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -272,8 +272,8 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 			json.put("companyaddress", employerSignup.getCompanyaddress());
 			json.put("company_id", employerSignup.getCompanyid());
 
-			String xml = XML.toString(json);
-			in.addValue("signupXml", xml);
+//			String xml = XML.toString(json);
+			in.addValue("signupXml", json);
 			// in.addValue("AttachmentData", "");
 			in.addValue("Type", "updateCompanyDetails");
 			log.info("::::LLLL" + in);

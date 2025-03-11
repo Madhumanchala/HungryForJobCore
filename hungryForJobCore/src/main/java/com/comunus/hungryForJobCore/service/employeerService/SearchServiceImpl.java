@@ -108,6 +108,7 @@ public class SearchServiceImpl implements SearchService {
 			}
 
 			List<Map<String, Object>> searchSkill = jobPostingServiceImpl.SearchSkill(searchReq,"skills");
+			List<Map<String, Object>> requiredSearchSkill = jobPostingServiceImpl.SearchSkill(searchReq,"permanentskills");
 			List<Map<String,Object>> searchlocation= jobPostingServiceImpl.SearchSkill(searchReq,"location");
 			List<Map<String,Object>> searchcourse= jobPostingServiceImpl.SearchSkill(searchReq,"course");
 			List<Map<String,Object>> searchuniversity= jobPostingServiceImpl.SearchSkill(searchReq,"university");
@@ -116,6 +117,9 @@ public class SearchServiceImpl implements SearchService {
 			log.info("Skills is ===== "+ searchSkill);
 			
 			List<String> skillNames = searchSkill.stream()
+                    .map(skill -> (String) skill.get("tech_name"))  
+                    .collect(Collectors.toList());
+			List<String> requiredskillsName = requiredSearchSkill.stream()
                     .map(skill -> (String) skill.get("tech_name"))  
                     .collect(Collectors.toList());
 			List<String> locationName = searchlocation.stream()
@@ -134,6 +138,7 @@ public class SearchServiceImpl implements SearchService {
 					.filter(Objects::nonNull)
 					.collect(Collectors.toList());
 			searchReq.setLocationName(locationName);
+			searchReq.setListRequiredSkills(requiredskillsName);
 			List<Map<String, Object>> searchCandidate = jobPostingServiceImpl.SearchCandidatetest(searchReq);
 			log.info("Candidate id is ==================== " + searchCandidate);
 			responseModel.setJobPostingSkills(jobPostingServiceImpl.fetchDetailsjob("HFJ_JOB_POSTING_DETAILS", "FAS")); 
@@ -337,12 +342,57 @@ public class SearchServiceImpl implements SearchService {
 				search.setLastlogin(Optional.ofNullable(map.get("last_login")).map(Object:: toString).orElse(null));
 				search.setCreatedDate(Optional.ofNullable(map.get("created_date")).map(Object::toString).orElse(null));
 				boolean status=false;
-				if(searchCand.getActivein() != null)
+				boolean requiredSkills=true;
+				if(searchCand.getListRequiredSkills().size() > 0)
 				{
-					if(search.getLastlogin() != null)
+					 List<String> skillspresent = Arrays.stream(map.get("skills_name").toString().split(","))
+                             .map(String::trim) // Remove extra spaces
+                             .filter(s -> !s.isEmpty()) // Remove empty values
+                             .collect(Collectors.toList());
+					 if(!skillspresent.containsAll(searchCand.getListRequiredSkills()))
+					 {
+						 requiredSkills=false;
+					 }
+					
+				}
+				if(requiredSkills)
+				{
+					if(searchCand.getActivein() != null)
 					{
-						status= getlastgoin(search.getLastlogin(),searchCand.getActivein());
-						if(status == true)
+						if(search.getLastlogin() != null)
+						{
+							
+							status= getlastgoin(search.getLastlogin(),searchCand.getActivein());
+							if(status == true)
+							{
+								String inputDate = search.getLastlogin().split("T")[0];
+								DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+							    DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
+							    
+							    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
+						        String formattedDate = date.format(outputFormatter);
+						        search.setLastActive(formattedDate);
+						        searchData.add(search);
+							}
+							
+						}else
+						{
+							status= getlastgoin(search.getCreatedDate(),searchCand.getActivein());
+							if(status == true)
+							{
+								String inputDate = search.getCreatedDate().split("T")[0];
+								DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+							    DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
+							    
+							    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
+						        String formattedDate = date.format(outputFormatter);
+						        search.setLastActive(formattedDate);
+						        searchData.add(search);
+							}
+						}
+					}else
+					{
+						if(search.getLastlogin() != null)
 						{
 							String inputDate = search.getLastlogin().split("T")[0];
 							DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -351,13 +401,8 @@ public class SearchServiceImpl implements SearchService {
 						    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
 					        String formattedDate = date.format(outputFormatter);
 					        search.setLastActive(formattedDate);
-					        searchData.add(search);
-						}
-						
-					}else
-					{
-						status= getlastgoin(search.getCreatedDate(),searchCand.getActivein());
-						if(status == true)
+							
+						}else
 						{
 							String inputDate = search.getCreatedDate().split("T")[0];
 							DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -366,33 +411,11 @@ public class SearchServiceImpl implements SearchService {
 						    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
 					        String formattedDate = date.format(outputFormatter);
 					        search.setLastActive(formattedDate);
-					        searchData.add(search);
 						}
+						searchData.add(search);
 					}
-				}else
-				{
-					if(search.getLastlogin() != null)
-					{
-						String inputDate = search.getLastlogin().split("T")[0];
-						DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-					    DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
-					    
-					    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
-				        String formattedDate = date.format(outputFormatter);
-				        search.setLastActive(formattedDate);
-						
-					}else
-					{
-						String inputDate = search.getCreatedDate().split("T")[0];
-						DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-					    DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
-					    
-					    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
-				        String formattedDate = date.format(outputFormatter);
-				        search.setLastActive(formattedDate);
-					}
-					searchData.add(search);
 				}
+				
 				
 			}
 		}

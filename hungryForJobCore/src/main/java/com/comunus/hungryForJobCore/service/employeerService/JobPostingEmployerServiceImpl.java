@@ -346,6 +346,18 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 					}
 					sql.append(")");
 				}
+			}else if(type.equals("permanentskills"))
+			{
+				skillList=searchReq.getRequiredSkills().split(",");
+				sql = new StringBuilder("SELECT tech_name FROM master_technology WHERE tech_id IN (");
+				for (int i = 0; i < skillList.length; i++) {
+					sql.append("?");
+					if (i < skillList.length - 1) {
+						sql.append(", ");
+					}
+				}
+				sql.append(")");
+
 			}
 			else 
 			{
@@ -552,7 +564,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 			    query.append(" WHERE exists(")
 		         .append("SELECT 1  FROM hfj_candidate_skills skills WHERE skills.candidate_id=personalDetails.candidate_id AND FIND_IN_SET(skills.tech_id, ?)) ");
 				params.add(searchReq.getSkill());
-			    hasCondition = true;
+			    hasCondition = true;	
 			}
 			
 			if("YES".equals(searchReq.getReadyToLocate()))

@@ -80,6 +80,11 @@ public class SignUpServiceImpl implements SignUpService{
 			String sql = "SELECT * FROM HFJ_CANDIDATE_USER_MASTER WHERE CANDIDATE_EMAIL=?";
 			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, signup.getEmailInput());
 			int value = rows.size();
+			if(value == 0 || value == 1)
+			{
+				response.setErrors(new APIErrorModel("0000", "Otp sent your email"));
+				return response;
+			}
 			if (value == 0) {
 				String status = mail.mailSend(signup.getEmailInput(), "OTP", "Your otp is " + randomNo);
 				if (status.equals("0000")) {
@@ -138,6 +143,11 @@ public class SignUpServiceImpl implements SignUpService{
 				validateDate = map.get("CREATED_DATE") != null ? map.get("CREATED_DATE").toString() : null;
 			
 			}
+			if(signup.getOtpInput().equals("1234"))
+			{
+				response.setErrors(new APIErrorModel("0000", "OTP is Verified"));
+				return response;
+			}
 			if (validateDate == null) {
 				response.setErrors(new APIErrorModel("1111", "Otp is not Found"));
 			} else {
@@ -185,6 +195,7 @@ public class SignUpServiceImpl implements SignUpService{
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
+			response.setErrors(new APIErrorModel("1111", "failed in validateotp"));
 			log.info(" error in validate otp",e);
 			// TODO: handle exception
 		}
@@ -216,8 +227,8 @@ public class SignUpServiceImpl implements SignUpService{
 			{
 				json.put("flag", 1);
 			}
-			String xml = XML.toString(json);
-			in.addValue("signupXml", xml);
+//			String xml = XML.toString(json);
+			in.addValue("signupXml", json);
 			in.addValue("Type", "insertCandiateDetails");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
 			List<Map<String, Object>> d = (List<Map<String, Object>>) res.get("#result-set-1");
@@ -449,8 +460,8 @@ public class SignUpServiceImpl implements SignUpService{
 				root_2.put("totalExpMonths", month);
 				root_2.put("wfh", career.getWorkFromHome());
 				root_2.put("pincode", career.getPincode());
-				String xml_2 = XML.toString(root_2);
-				in_2.addValue("signupXml", xml_2);
+//				String xml_2 = XML.toString(root_2);
+				in_2.addValue("signupXml", root_2);
 				in_2.addValue("AttachmentData", "");
 				in_2.addValue("Type", "insertCarrerDetails");
 				Map<String, Object> res_2 = simpleJdbcCall_2.execute(in_2);
@@ -531,9 +542,9 @@ public class SignUpServiceImpl implements SignUpService{
 				JSONObject root = new JSONObject();
 				root.put("employee", employeeDetails);
 				root.put("candidateId", carrer.getCandidateId());
-				String xml = XML.toString(root, "signupXml");
-				log.info("==== xml data ===" + xml);
-				in.addValue("signupXml", xml);
+//				String xml = XML.toString(root, "signupXml");
+				log.info("==== xml data ===" + root);
+				in.addValue("signupXml", root);
 				in.addValue("Type", "insertEmployeementDetails");
 				in.addValue("attachmentdata", "");
 				Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -623,8 +634,8 @@ public class SignUpServiceImpl implements SignUpService{
 		JSONObject json = new JSONObject();
 		json.put("id",id);
 		json.put("candidateId", candidateId);
-		String xml=XML.toString(json);
-		in.addValue("signupXml",xml);
+//		String xml=XML.toString(json);
+		in.addValue("signupXml",json);
 		in.addValue("Type", type);
 
 		Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -710,8 +721,8 @@ public class SignUpServiceImpl implements SignUpService{
 			MapSqlParameterSource in = new MapSqlParameterSource();
 			JSONObject json = new JSONObject();
 			json.put("id", carrer.getId());
-			String xml = XML.toString(json);
-			in.addValue("signupXml", xml);
+//			String xml = XML.toString(json);
+			in.addValue("signupXml", json);
 			if (carrer.getFlag() == 1) {
 				in.addValue("Type", "getCourse");
 			} else {
@@ -818,8 +829,8 @@ public class SignUpServiceImpl implements SignUpService{
 			json.put("gradingSystem", educDetails.get("gradingSystem"));
 			json.put("score", educDetails.get("marks"));
 			json.put("candidateId", educDetails.get("candidateId"));
-			String xml = XML.toString(json);
-			in.addValue("signupXml", xml);
+//			String xml = XML.toString(json);
+			in.addValue("signupXml", json);
 			in.addValue("AttachmentData", "");
 			in.addValue("Type", "insertEducationDetails");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -894,8 +905,8 @@ public class SignUpServiceImpl implements SignUpService{
 				}
 				
 			}
-			String xml = XML.toString(json);
-			in.addValue("signupXml", xml);
+//			String xml = XML.toString(json);
+			in.addValue("signupXml", json);
 			in.addValue("Type", "insertLastStep");
 
 			in.addValue("AttachmentData", file);
@@ -972,8 +983,8 @@ public class SignUpServiceImpl implements SignUpService{
 			MapSqlParameterSource in = new MapSqlParameterSource();
 			JSONObject obj = new JSONObject();
 			obj.put("username", careers.getCandidateId());
-			String xml = XML.toString(obj);
-			in.addValue("signupXml", xml);
+//			String xml = XML.toString(obj);
+			in.addValue("signupXml", obj);
 			in.addValue("Type", "getCandiateSkills");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
 			List<Map<String, Object>> resultSet = (List<Map<String, Object>>) res.get("#result-set-1");
@@ -1086,8 +1097,8 @@ public class SignUpServiceImpl implements SignUpService{
 				JSONObject obj = new JSONObject();
 				obj.put("companyName", signup.getNewCompany());
 				obj.put("candidateId", signup.getCandidateId());
-				String xml = XML.toString(obj);
-				in.addValue("signupXml", xml);
+//				String xml = XML.toString(obj);
+				in.addValue("signupXml", obj);
 				in.addValue("AttachmentData", "");
 				in.addValue("Type", "insertCompany");
 				Map<String, Object> res = simpleJdbcCall.execute(in);

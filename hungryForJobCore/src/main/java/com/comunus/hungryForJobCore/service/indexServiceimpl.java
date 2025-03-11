@@ -73,9 +73,9 @@ public class indexServiceimpl implements indexService{
 			obj.put("skillsCandidate", "%"+signup.getSkills()+"%");
 			obj.put("location", signup.getLocation());
 			obj.put("exp", signup.getExp());
-			String xml = XML.toString(obj);
+//			String xml = XML.toString(obj);
 			MapSqlParameterSource in = new MapSqlParameterSource();
-			in.addValue("signupXml", xml);
+			in.addValue("signupXml", obj);
 			if(signup.getSkills() !=null && signup.getLocation() !=null && signup.getExp() !=null)
 			{
 				in.addValue("Type", "jobdetailsByALLStarting");
