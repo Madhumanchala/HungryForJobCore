@@ -707,6 +707,16 @@ public class CandidateServieImpl implements CandidateService {
 						employee.setEndMonth(map.get("end_month")!=null?map.get("end_month").toString():null);
 						employee.setWorkingStatus(map.get("workingstatus")!=null?map.get("workingstatus").toString():null);
 						employeeWorkedCompany.add(employee);
+						employeeWorkedCompany.sort((a,b)->{
+							if(a.getWorkingStatus().equals("Active") && !b.getWorkingStatus().equals("Active"))
+							{
+								return -1;
+							}else if(!a.getWorkingStatus().equals("Active") && b.getWorkingStatus().equals("Active"))
+							{
+								return 1;
+							}
+							return 0;
+						});
 					}
 				}
 				if (resultSet3.size() > 0) {
