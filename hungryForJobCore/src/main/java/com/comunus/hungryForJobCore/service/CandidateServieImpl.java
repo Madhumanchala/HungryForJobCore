@@ -5,9 +5,11 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.apache.commons.codec.binary.Base64;
@@ -18,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -133,16 +136,25 @@ public class CandidateServieImpl implements CandidateService {
 		
 	// ********** start ******** candidate skills according jobposting details
 
-	private List<Dashboard> fetchJobPostingDetailsForSkill(String skill) {
+	private List<Dashboard> fetchJobPostingDetailsForSkill(String skill,CareerDetails carrer) {
 		List<Dashboard> jobPostingDetails = new ArrayList<>();
 		try {
 			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate).withProcedureName("HFG_SIGNUP_GETDETAILS");
 
 			JSONObject obj = new JSONObject();
 			obj.put("skillsCandidate", skill);
-//			String xml = XML.toString(obj);
+			obj.put("candidateId", carrer.getCandidateId());
+//			if(carrer.getPaginationOffSet().equals("0"))
+//			{
+//				obj.put("offset","0");
+//			}else
+//			{
+//				obj.put("offset", (Integer.parseInt(carrer.getPaginationOffSet()) - 1)*20);
+//			}
+			
+			String xml = obj.toString();
 
-			MapSqlParameterSource in = new MapSqlParameterSource().addValue("signupXml", obj).addValue("Type",
+			MapSqlParameterSource in = new MapSqlParameterSource().addValue("signupXml", xml).addValue("Type",
 					"candiateDashboard");
 
 			Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -190,6 +202,7 @@ public class CandidateServieImpl implements CandidateService {
 					}
 					dash.setLocation(map.get("location_name") != null ? map.get("location_name").toString() : null);
 //					dash.setAreaName(map.get("area_name") != null ? map.get("area_name").toString() : null);
+					dash.setIsJobApplied(Optional.ofNullable(map.get("candidate_status")).map(Object:: toString).map(value -> "applied") .orElse("notApplied"));
 					jobPostingDetails.add(dash);
 				}
 			} else {
@@ -215,93 +228,33 @@ public class CandidateServieImpl implements CandidateService {
 		try {
 			skillsOfEmployee = getSkillsOfEmployee(Integer.parseInt(user.getCandidateId()));
 			for (String skills : skillsOfEmployee) {
-				jobPostingDetails = fetchJobPostingDetailsForSkill(skills);
+				jobPostingDetails = fetchJobPostingDetailsForSkill(skills,user);
 				ALLjobPostingDetails.addAll(jobPostingDetails);
+				ALLjobPostingDetails.sort(Comparator.comparing(Dashboard::getCreatedDate).reversed());
 				response.setErrors(new APIErrorModel("0000", "Sucessfully "));
 			}
 			
-			
 			if (user.getJobTitleSearch() != null && !user.getJobTitleSearch().isEmpty()) {
-			    String[] skillList = user.getLocationSearch() != null ? user.getLocationSearch().split(",") : new String[0];
-			    StringBuilder sqlquery = new StringBuilder();
-			    sqlquery.append("SELECT jobpost.ID, job_title, company.companyName, min_exp, max_exp, min_salary, max_salary, ")
-			            .append("GROUP_CONCAT(DISTINCT cities.city_name ORDER BY cities.city_name ASC) AS location_name, ")
-			            .append("jobpost.job_description, jobpost.created_date ")
-			            .append("FROM hfj_jobs_posting jobpost ")
-			            .append("LEFT OUTER JOIN hfj_candidate_company_master company ")
-			            .append("ON company.company_id = jobpost.company_id ")
-			            .append("LEFT OUTER JOIN hfj_job_posting_mapping_location jobpostlocation ")
-			            .append("ON jobpostlocation.job_posting_id = jobpost.ID ")
-			            .append("LEFT OUTER JOIN master_cities cities ")
-			            .append("ON cities.city_id = jobpostlocation.location_id ")
-			            .append("LEFT OUTER JOIN hfj_job_posting_mapping_skills jobskills ")
-			            .append("ON jobskills.job_posting_id = jobpost.ID ");
+			    
+				if(user.getPaginationOffSet().equals("0"))
+				{
+						user.setPaginationOffSet("0");
+				}else
+				{
+					user.setPaginationOffSet(String.valueOf((Integer.parseInt(user.getPaginationOffSet()) - 1)*20));
+				}
+				
+				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(user)).addValue("flag", "postingsearch"); // save internship posting job
+				
+				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_CANDIDATE_JOBSEARCH").execute(in);
+				log.info(out);
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
 
-			    boolean hasWhereClause = false;
-
-			    // Add location filter if provided
-			    if (skillList.length > 0) {
-			    	if(!skillList[0].equals(""))
-			    	{
-			    		sqlquery.append("WHERE jobpostlocation.location_id IN (");
-				        for (int i = 0; i < skillList.length; i++) {
-				            sqlquery.append("?");
-				            if (i < skillList.length - 1) {
-				                sqlquery.append(", ");
-				            }
-				        }
-				        sqlquery.append(") ");
-				        hasWhereClause = true;
-			    	}
-			        
-			    }
-
-			    // Add job title filter if provided
-			    if (user.getJobTitleSearch() != null && !user.getJobTitleSearch().isEmpty()) {
-			        if (hasWhereClause) {
-			            sqlquery.append("AND ");
-			        } else {
-			            sqlquery.append("WHERE ");
-			            hasWhereClause = true;
-			        }
-			        sqlquery.append("jobpost.job_title LIKE ? ");
-			    }
-
-			    // Add experience filter if provided
-			    if (user.getExperienceSearch() != null && !user.getExperienceSearch().isEmpty()) {
-			        if (hasWhereClause) {
-			            sqlquery.append("AND ");
-			        } else {
-			            sqlquery.append("WHERE ");
-			        }
-			        sqlquery.append("? BETWEEN jobpost.min_exp and jobpost.max_exp ");
-			    }
-
-			    // Add GROUP BY clause
-			    sqlquery.append("GROUP BY jobpost.ID, job_title, company.companyName, min_exp, max_exp, min_salary, max_salary");
-
-			    // Prepare query parameters
-			    List<Object> queryParams = new ArrayList<>();
-			    if (skillList.length > 0) {
-			    	if(!skillList[0].equals(""))
-			    	{
-			    		queryParams.addAll(Arrays.asList(skillList));
-			    	}
-			        
-			    }
-			    if (user.getJobTitleSearch() != null && !user.getJobTitleSearch().isEmpty()) {
-			        queryParams.add("%" + user.getJobTitleSearch() + "%");
-			    }
-			    if (user.getExperienceSearch() != null && !user.getExperienceSearch().isEmpty()) {
-			        queryParams.add(Integer.parseInt(user.getExperienceSearch()));
-			    }
-
-			    // Execute query
-			    List<Map<String, Object>> rows1 = jdbcTemplate.queryForList(sqlquery.toString(), queryParams.toArray());
-
-			    // Optional: Debug the result
-			    if (rows1 != null && !rows1.isEmpty()) {
-			        for (Map<String, Object> map : rows1) {
+				List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-1");
+			    if ((Integer) out.get("sp_status") == 0) {
+			        for (Map<String, Object> map : d) {
 			        	Dashboard dash = new Dashboard();
 						dash.setId(map.get("ID") != null ? map.get("ID").toString() : null);
 						dash.setCompanyName(map.get("companyName") != null ? map.get("companyName").toString() : null);
@@ -336,8 +289,20 @@ public class CandidateServieImpl implements CandidateService {
 			    } else {
 			        log.info("No records found.");
 			    }
+			    
+			    SimpleJdbcCall simpleJdbcCall_1 = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in_1 = new MapSqlParameterSource().addValue("Json_data", new JSONObject(user)).addValue("flag", "totalpostingcount");
+				
+				Map<String, Object> out_1 = simpleJdbcCall_1.withProcedureName("HFJ_CANDIDATE_JOBSEARCH").execute(in_1);
+				List<Map<String, Object>> d_1 = (List<Map<String, Object>>) out_1.get("#result-set-1");
+				log.info(out_1);
+				log.info(out_1.get("sp_status"));
+				log.info(out_1.get("message"));
+				
+				for (Map<String, Object> map : d_1) {
+					career.setPaginationTotalPages(map.get("total_pages")!=null?map.get("total_pages").toString():"0");
+				}
 			}
-
 			
 			
 			String sql = "SELECT usermaster.candidate_email,pDetails.candidate_name,pDetails.profile_image FROM HFJ_CANDIDATE_USER_MASTER usermaster left outer join hfj_candidate_personal_details pDetails on pDetails.candidate_id=usermaster.candidate_id WHERE  pDetails.candidate_id=? and usermaster.candidate_id=?";
@@ -352,8 +317,7 @@ public class CandidateServieImpl implements CandidateService {
 					String base64String = new String(base64Img,"UTF-8");
 					career.setBase64ProfileImage(base64String);
 				}
-				
-				
+			
 			}
 			
 			String sql5 = "SELECT SUM(employment + resume  + education + skills + personal + carrer) AS total_all_points FROM  hfj_candidate_profile_points where candidate_id=?";
@@ -362,10 +326,9 @@ public class CandidateServieImpl implements CandidateService {
 				career.setTotalpoints(map.get("total_all_points")!=null?map.get("total_all_points").toString():null);
 			}
 
-			
-			if (user.getJobTitleSearch() != null && !user.getJobTitleSearch().isEmpty()) {  //changed
+			if (user.getJobTitleSearch() != null && !user.getJobTitleSearch().isEmpty()) {  
 				career.setJobPostingDetails(searchjobpostdetails);   //changed
-			}else  //changed
+			}else  
 			{
 				Set<Dashboard> uniqueJobPostingDetails = new LinkedHashSet<>(ALLjobPostingDetails);
 		        List<Dashboard> uniqueJobPostingList = new ArrayList<>(uniqueJobPostingDetails);
@@ -407,8 +370,8 @@ public class CandidateServieImpl implements CandidateService {
 			MapSqlParameterSource in = new MapSqlParameterSource();
 			JSONObject obj = new JSONObject();
 			obj.put("id", career.getId());
-//			String xml = XML.toString(obj);
-			in.addValue("signupXml", obj);
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
 			in.addValue("Type", "candidateViewDetails");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
 			List<Map<String, Object>> resultSet = (List<Map<String, Object>>) res.get("#result-set-1");
@@ -468,7 +431,7 @@ public class CandidateServieImpl implements CandidateService {
 				}
 				skillsOfEmployee = getSkillsOfEmployee(Integer.parseInt(career.getCandidateId()));
 				for (String skills : skillsOfEmployee) {
-					jobPostingdetails = fetchJobPostingDetailsForSkill(skills);
+					jobPostingdetails = fetchJobPostingDetailsForSkill(skills,career);
 					response.setErrors(new APIErrorModel("0000", "Sucessfully "));
 				}
 				response.setErrors(new APIErrorModel("0000", "Sucessfully fetched"));
@@ -497,8 +460,8 @@ public class CandidateServieImpl implements CandidateService {
 			JSONObject obj = new JSONObject();
 			obj.put("id", career.getId());
 			obj.put("candidateId", career.getCandidateId());
-//			String xml = XML.toString(obj);
-			in.addValue("signupXml", obj);
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
 			in.addValue("Type", "appliedJobByCandidate");
 			in.addValue("attachmentdata", "");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -669,8 +632,8 @@ public class CandidateServieImpl implements CandidateService {
 			MapSqlParameterSource in = new MapSqlParameterSource();
 			JSONObject obj = new JSONObject();
 			obj.put("candidateId",candidateId);
-//			String xml = XML.toString(obj);
-			in.addValue("signupXml", obj);
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
 			in.addValue("Type", "getAllCandidateDetails");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
 			List<Map<String, Object>> resultSet1 = (List<Map<String, Object>>) res.get("#result-set-1");
@@ -898,8 +861,8 @@ public class CandidateServieImpl implements CandidateService {
 			in.addValue("Type", "getCitiesDetails");
 			JSONObject json = new JSONObject();
 			json.put("id", career.getId());
-//			String xml=XML.toString(json);
-			in.addValue("signupXml", json);
+			String xml=json.toString();
+			in.addValue("signupXml", xml);
 			Map<String, Object> res = simpleJdbcCall.execute(in);
 			List<Map<String, Object>> d = (List<Map<String, Object>>) res.get("#result-set-1");
 			String errorcode = res.get("errorcode").toString();
@@ -1003,8 +966,8 @@ public class CandidateServieImpl implements CandidateService {
 			obj.put("courseEndYear", educDetails.get("courseEndYear"));
 			obj.put("gradingSystem", educDetails.get("gradingSystem"));
 			obj.put("score", educDetails.get("score"));
-//			String xml = XML.toString(obj);
-			in.addValue("signupXml", obj);
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
 			in.addValue("AttachmentData", "");
 			in.addValue("Type", "updateEducationDetails");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -1043,8 +1006,8 @@ public class CandidateServieImpl implements CandidateService {
 			obj.put("pincode",educDetails.get("pincode"));
 			obj.put("state",educDetails.get("state"));
 			obj.put("currentlocation",educDetails.get("currentlocation"));
-//			String xml = XML.toString(obj);
-			in.addValue("signupXml", obj);
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
 			in.addValue("AttachmentData", "");
 			in.addValue("Type", "updatePersonalDetails");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -1092,9 +1055,9 @@ public class CandidateServieImpl implements CandidateService {
 				JSONObject root = new JSONObject();
 				root.put("skills", employeeDetails);
 				root.put("candidateId", career.getCandidateId());
-//				String xml = XML.toString(root, "signupXml");
+				String xml = root.toString();
 				log.info("==== xml data ===" + root);
-				in.addValue("signupXml", root);
+				in.addValue("signupXml", xml);
 				in.addValue("Type", "insertSkill");
 				in.addValue("attachmentdata", "");
 				Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -1150,9 +1113,9 @@ public class CandidateServieImpl implements CandidateService {
 					json.put("months", innerMap.get("months"));
 					json.put("candidateId", career.getCandidateId());
 				}
-//				String xml = XML.toString(json);
-				log.info("==== xml data ===" + json);
-				in.addValue("signupXml", json);
+				String jsonString = json.toString();
+				log.info("==== xml data ===" + jsonString);
+				in.addValue("signupXml", jsonString);
 				in.addValue("Type", "updateSkills");
 				in.addValue("attachmentdata", "");
 				Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -1219,9 +1182,9 @@ public class CandidateServieImpl implements CandidateService {
 					}
 					json.put("candidateId", career.getCandidateId());
 				}
-//				String xml = XML.toString(json);
-				log.info("==== xml data ===" + json);
-				in.addValue("signupXml", json);
+				String jsonString = json.toString();
+				log.info("==== xml data ===" + jsonString);
+				in.addValue("signupXml", jsonString);
 				in.addValue("Type", "updateEmploymentDetails");
 				in.addValue("attachmentdata", "");
 				Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -1269,8 +1232,8 @@ public class CandidateServieImpl implements CandidateService {
 			MapSqlParameterSource in = new MapSqlParameterSource();
 			JSONObject obj = new JSONObject();
 			obj.put("candidateId",career.getCandidateId());
-//			String xml = XML.toString(obj);
-			in.addValue("signupXml", obj);
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
 			in.addValue("Type", "getAppliedjob");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
 			List<Map<String, Object>> d = (List<Map<String, Object>>) res.get("#result-set-1");
@@ -1360,8 +1323,8 @@ public class CandidateServieImpl implements CandidateService {
 			MapSqlParameterSource in = new MapSqlParameterSource();
 			JSONObject obj = new JSONObject();
 			obj.put("candidateId",career.getCandidateId());
-//			String xml = XML.toString(obj);
-			in.addValue("signupXml", obj);
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
 			in.addValue("Type", "downloadResume");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
 			List<Map<String, Object>> d = (List<Map<String, Object>>) res.get("#result-set-1");
@@ -1401,8 +1364,8 @@ public class CandidateServieImpl implements CandidateService {
 			obj.put("candidateId",sign.getCandidateId());
 			obj.put("fileName", sign.getResumeName());
 			obj.put("fileType", sign.getFiletype());
-//			String xml = XML.toString(obj);
-			in.addValue("signupXml", obj);
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
 			in.addValue("AttachmentData",file);
 			in.addValue("Type", "updateCv");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -1435,8 +1398,8 @@ public class CandidateServieImpl implements CandidateService {
 			byte [] file=Base64.decodeBase64(sign.getResumefileCV());
 			JSONObject obj = new JSONObject();
 			obj.put("candidateId",sign.getCandidateId());
-//			String xml = XML.toString(obj);
-			in.addValue("signupXml", obj);
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
 			in.addValue("AttachmentData",file);
 			in.addValue("Type", "profileImageUpload");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -1485,8 +1448,8 @@ public class CandidateServieImpl implements CandidateService {
 			obj.put("years", years);
 			obj.put("months", months);
 			obj.put("workFromHome", career.getWorkFromHome());
-//			String xml = XML.toString(obj);
-			in.addValue("signupXml", obj);
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
 			in.addValue("Type", "updateCareerDetails");
 			in.addValue("AttachmentData", "");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -1510,8 +1473,8 @@ public class CandidateServieImpl implements CandidateService {
 					JSONObject root_1 = new JSONObject();
 					root_1.put("name", locationArray);
 					root_1.put("candidateId", career.getCandidateId());
-//					String xml_1 = XML.toString(root_1, "signupXml");
-					in_1.addValue("signupXml", root_1);
+					String xml_1 = root_1.toString();
+					in_1.addValue("signupXml", xml_1);
 					in_1.addValue("AttachmentData", "");
 					in_1.addValue("Type", "insertMulitpleLocation");
 					Map<String, Object> res_1 = simpleJdbcCall_1.execute(in_1);

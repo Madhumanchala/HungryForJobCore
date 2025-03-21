@@ -94,4 +94,11 @@ public class SearchController {
 		log.info("inside addcomments");
 		return ResponseEntity.ok(searchService.addComments(searchreq));
 	}
+	
+	@PostMapping("/checkpoints")
+	public ResponseEntity<Object> checkPoints(@RequestBody SearchReq searchreq)
+	{
+		log.info("inside check points ");
+		return ResponseEntity.ok(searchService.checkPoints(searchreq));
+	}
 }

@@ -104,7 +104,7 @@ public class LoginController {
 	public ResponseEntity<Object> forgotPassVerifyEmail(@RequestBody SignUp signUp) throws Exception {
 		log.info("@@@@@@ forgotPassVerifyEmail STARTS @@@@@@@@");
 		log.info("@@ email @@ :"+signUp.getEmailInput());
-		return ResponseEntity.ok(loginService.verifyEmailOnForgotPassword(signUp.getEmailInput()));
+		return ResponseEntity.ok(loginService.verifyEmailOnForgotPassword(signUp));
 		
 	}
 	

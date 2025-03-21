@@ -68,7 +68,11 @@ public class Dashboard {
 	public String planValidity;
 	public String planId;
 	
+	public String isJobApplied;
 	
 	
+	public String totalPosting;
+	public String totalClicks;
+	public String totalSearches;
 	
 }

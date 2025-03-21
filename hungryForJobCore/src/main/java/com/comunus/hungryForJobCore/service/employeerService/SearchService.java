@@ -35,6 +35,8 @@ public interface SearchService {
 
 	public ServiceResponseWrapperModel<ResponseModel> addComments(SearchReq searchreq);
 
+	public ServiceResponseWrapperModel<ResponseModel> checkPoints(SearchReq searchreq);
+
 
 
 }

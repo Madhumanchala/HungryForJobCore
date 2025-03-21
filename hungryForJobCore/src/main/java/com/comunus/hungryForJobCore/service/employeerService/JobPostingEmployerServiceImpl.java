@@ -40,6 +40,7 @@ import com.comunus.hungryForJobCore.model.ServiceResponseWrapperModel;
 import com.comunus.hungryForJobCore.model.SignUp;
 import com.comunus.hungryForJobCore.service.SignUpServiceImpl;
 import com.comunus.hungryForJobCore.util.EmailUtil;
+import com.mysql.cj.x.protobuf.MysqlxCrud.Collection;
 
 import lombok.extern.log4j.Log4j2;
 
@@ -89,6 +90,8 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 	public ServiceResponseWrapperModel<ResponseModel> saveJobPost(JobPosting jobPost) {
 		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
 		log.info("service called of saveJobPost"+jobPost);
+		String userId=jobPost.getUserId();
+		String CompanyId=jobPost.getCompanyId();
 		try {
 			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
 			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobPost)).addValue("flag", "I");
@@ -106,6 +109,32 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 				log.info(out.get("message"));
 				response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
 				throw new CustomException("Please Try again later!!");
+			}
+			
+			if(response.getErrors().getErrorCode().equals("0000"))
+			{
+				SimpleJdbcCall simpleJdbcCall_1 = new SimpleJdbcCall(jdbcTemplate);
+				MapSqlParameterSource in_1 = new MapSqlParameterSource();
+				JSONObject json = new JSONObject();
+				json.put("companyId", CompanyId);
+				json.put("userId", userId);
+				String jsonString = json.toString();
+				in_1.addValue("Json_data",jsonString);
+				in_1.addValue("flag","employerposting");
+				Map<String, Object> out_1 = simpleJdbcCall_1.withProcedureName("HFJ_SEARCH_INUP").execute(in_1);
+				log.info(out_1);
+				log.info(out_1.get("sp_status"));
+				log.info(out_1.get("message"));
+
+				if ((Integer) out_1.get("sp_status") == 0) {
+									
+					response.setErrors(new APIErrorModel("0000", "Saved Sucessfully"));
+				} else {
+					log.info(out_1.get("sp_status"));
+					log.info(out_1.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
 			}
 			
 		} catch (Exception e) {
@@ -250,25 +279,6 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 				dash.setCredits(Optional.ofNullable(map.get("clicks")).map(Object::toString).orElse("0"));
 				dash.setPost(Optional.ofNullable(map.get("job_posting")).map(Object::toString).orElse("0"));
 				dash.setSearch(Optional.ofNullable(map.get("searches")).map(Object::toString).orElse("0"));
-				
-			}
-			
-			String sql1="select sum(points) from hfj_job_plandeductionhistory where Type='posting' and  status=0 and companyId=(select company_id from hfj_company_user_master where id=?)";
-			List<Map<String, Object>> rows1 = jdbcTemplate.queryForList(sql1,userid);
-			for (Map<String, Object> map1 : rows1) {
-				dash.setUsedPost(Optional.ofNullable(map1.get("sum(points)")).map(Object::toString).orElse("0"));
-			}
-			
-			String sql2="select sum(points) from hfj_job_plandeductionhistory where (Type='phoneNumber' or Type='resumeDownload') and companyId=(select company_id from hfj_company_user_master where id=?)";
-			List<Map<String, Object>> rows2 = jdbcTemplate.queryForList(sql2,userid);
-			for (Map<String, Object> map1 : rows2) {
-				dash.setUsedViews(Optional.ofNullable(map1.get("sum(points)")).map(Object::toString).orElse("0"));
-			}
-			
-			String sql3="select sum(points) from hfj_job_plandeductionhistory where Type='search' and  status=0 and companyId=(select company_id from hfj_company_user_master where id=?)";
-			List<Map<String, Object>> rows3 = jdbcTemplate.queryForList(sql3,userid);
-			for (Map<String, Object> map1 : rows3) {
-				dash.setUsedSearch(Optional.ofNullable(map1.get("sum(points)")).map(Object::toString).orElse("0"));
 			}
 			resp.setUserdetails(dash);
 			response.setData(resp);
@@ -348,16 +358,18 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 				}
 			}else if(type.equals("permanentskills"))
 			{
-				skillList=searchReq.getRequiredSkills().split(",");
-				sql = new StringBuilder("SELECT tech_name FROM master_technology WHERE tech_id IN (");
-				for (int i = 0; i < skillList.length; i++) {
-					sql.append("?");
-					if (i < skillList.length - 1) {
-						sql.append(", ");
+				if(searchReq.getRequiredSkills()!=null)
+				{
+					skillList=searchReq.getRequiredSkills().split(",");
+					sql = new StringBuilder("SELECT tech_name FROM master_technology WHERE tech_id IN (");
+					for (int i = 0; i < skillList.length; i++) {
+						sql.append("?");
+						if (i < skillList.length - 1) {
+							sql.append(", ");
+						}
 					}
+					sql.append(")");
 				}
-				sql.append(")");
-
 			}
 			else 
 			{
@@ -365,15 +377,20 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 			}
 			
 			List<Object> params = new ArrayList<>();
-			Collections.addAll(params, skillList);
-
-			List<Map<String, Object>> queryForList = jdbcTemplate.queryForList(sql.toString(), params.toArray());
-
-			log.info(queryForList);
-
-			return queryForList;
+			if(skillList!=null)
+			{
+				Collections.addAll(params, skillList);
+				List<Map<String, Object>> queryForList = jdbcTemplate.queryForList(sql.toString(), params.toArray());
+				log.info(queryForList);
+				return queryForList;
+			}else
+			{
+				return Collections.emptyList();
+			}
+			
 		} catch (Exception e) {
 			e.printStackTrace();
+			log.info("Exception is occured ==== "+e.getMessage());			
 			return null;
 		}
 

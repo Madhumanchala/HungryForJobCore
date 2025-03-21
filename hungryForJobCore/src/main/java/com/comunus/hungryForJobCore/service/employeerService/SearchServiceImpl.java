@@ -32,6 +32,7 @@ import com.comunus.hungryForJobCore.employeer.Model.SearchResp;
 import com.comunus.hungryForJobCore.employeer.Model.managesearchmodel;
 import com.comunus.hungryForJobCore.exception.CustomException;
 import com.comunus.hungryForJobCore.model.APIErrorModel;
+import com.comunus.hungryForJobCore.model.Dashboard;
 import com.comunus.hungryForJobCore.model.ResponseModel;
 import com.comunus.hungryForJobCore.model.ServiceResponseWrapperModel;
 import com.comunus.hungryForJobCore.service.SignUpServiceImpl;
@@ -72,6 +73,8 @@ public class SearchServiceImpl implements SearchService {
 		ServiceResponseWrapperModel<SearchResp> response = new ServiceResponseWrapperModel<>();
 		SearchResp resp = new SearchResp();
 		ResponseModel responseModel = new ResponseModel();
+		String userId=searchReq.getUserId();
+		String CompanyId=searchReq.getCompanyId();
 //		List<String> candidateId = new ArrayList<>();
 //		Map<String, Map<String,String>> searchfilter = new HashMap<>();
 //		Map<String, Map<String, List<String>>> resultData = new HashMap<>();
@@ -153,9 +156,38 @@ public class SearchServiceImpl implements SearchService {
 			resp.setResultSearch(processCandidates);
 			resp.setResponseModel(responseModel);
 			response.setData(resp);
+			
+			if(response.getErrors().getErrorCode().equals("0000"))
+			{
+				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+				MapSqlParameterSource in = new MapSqlParameterSource();
+				JSONObject json = new JSONObject();
+				json.put("companyId", CompanyId);
+				json.put("userId", userId);
+				String jsonString = json.toString();
+				in.addValue("Json_data",jsonString);
+				in.addValue("flag","employersearch");
+				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_SEARCH_INUP").execute(in);
+				log.info(out);
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+
+				if ((Integer) out.get("sp_status") == 0) {
+									
+					response.setErrors(new APIErrorModel("0000", "Saved Sucessfully"));
+				} else {
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
+			}
+			response.setErrors(new APIErrorModel("0000", "Sucessfully fetched"));
+			
 		} catch (Exception e) {
 			// TODO: handle exception
 			response.setErrors(new APIErrorModel("1111", "Exception Ocurred"));
+			log.info("Exception is  result seearch candidates == "+e.getMessage());
 			e.printStackTrace();
 		}
 		return response;
@@ -799,6 +831,54 @@ public class SearchServiceImpl implements SearchService {
 			// TODO: handle exception
 			e.printStackTrace();
 			response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+			log.info("Exception is occured === "+e.getMessage());
+		}
+		return response;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> checkPoints(SearchReq searchreq) {
+		// TODO Auto-generated method stub
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		Dashboard dash = new Dashboard();
+		try {
+			
+			String sql1="select sum(points) from hfj_job_plandeductionhistory where Type='posting' and  status=0 and companyId=(select company_id from hfj_company_user_master where id=?)";
+			List<Map<String, Object>> rows1 = jdbcTemplate.queryForList(sql1,searchreq.getUserId());
+			for (Map<String, Object> map1 : rows1) {
+				dash.setUsedPost(Optional.ofNullable(map1.get("sum(points)")).map(Object::toString).orElse("0"));
+			}
+			
+			String sql2="select sum(points) from hfj_job_plandeductionhistory where (Type='phoneNumber' or Type='resumeDownload') and companyId=(select company_id from hfj_company_user_master where id=?)";
+			List<Map<String, Object>> rows2 = jdbcTemplate.queryForList(sql2,searchreq.getUserId());
+			for (Map<String, Object> map1 : rows2) {
+				dash.setUsedViews(Optional.ofNullable(map1.get("sum(points)")).map(Object::toString).orElse("0"));
+			}
+			
+			String sql3="select sum(points) from hfj_job_plandeductionhistory where Type='search' and  status=0 and companyId=(select company_id from hfj_company_user_master where id=?)";
+			List<Map<String, Object>> rows3 = jdbcTemplate.queryForList(sql3,searchreq.getUserId());
+			for (Map<String, Object> map1 : rows3) {
+				dash.setUsedSearch(Optional.ofNullable(map1.get("sum(points)")).map(Object::toString).orElse("0"));
+			}
+			
+			String sql4="select searches,clicks,job_posting from hfj_job_plan where status=1 and companyId=(select company_id from hfj_company_user_master where id=?)";
+			List<Map<String, Object>> rows4 = jdbcTemplate.queryForList(sql4,searchreq.getUserId());
+			for (Map<String, Object> map1 : rows4) {
+				dash.setTotalPosting(Optional.ofNullable(map1.get("job_posting")).map(Object::toString).orElse("0"));
+				dash.setTotalClicks(Optional.ofNullable(map1.get("clicks")).map(Object::toString).orElse("0"));
+				dash.setTotalSearches(Optional.ofNullable(map1.get("searches")).map(Object::toString).orElse("0"));
+			}
+			
+			
+			response.setErrors(new APIErrorModel("0000","Sucessfully fetched"));
+			resp.setUserdetails(dash);
+			response.setData(resp);
+			
+		} catch (Exception e) {
+			// TODO: handle exception
+			e.printStackTrace();
+			response.setErrors(new APIErrorModel("1111","Error occured in service in checkPoints "));
 			log.info("Exception is occured === "+e.getMessage());
 		}
 		return response;

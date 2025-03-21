@@ -33,4 +33,5 @@ public class SignUp {
 	private String newCompany;
 	private String userId;
 	private String companyId;
+	private String sessionForgetRole;
 }

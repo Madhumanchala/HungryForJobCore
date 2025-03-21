@@ -74,9 +74,8 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 //	@Autowired
 //	ApplicationContext context;
 
-	@Override
-	public ServiceResponseWrapperModel<EmployerSignup> checkExistedEmail(EmployerSignup employerSignup) {
-		ServiceResponseWrapperModel<EmployerSignup> response = new ServiceResponseWrapperModel<>();
+	@Override	
+	public ServiceResponseWrapperModel<EmployerSignup> checkExistedEmail(EmployerSignup employerSignup) {		ServiceResponseWrapperModel<EmployerSignup> response = new ServiceResponseWrapperModel<>();
 		Random rand = new Random();
 		int randomNo = 100000 + rand.nextInt(900000);
 		int value=1;
@@ -102,8 +101,8 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 					JSONObject json = new JSONObject();
 					json.put("email", employerSignup.getCompanyEmailId());
 					json.put("randomNumber", randomNo);
-//					String xml = XML.toString(json);
-					in.addValue("signupXml", json);
+					String jsonString = json.toString();
+					in.addValue("signupXml", jsonString);
 					in.addValue("AttachmentData", "");
 					in.addValue("Type", "insertOtpSignUp");
 					log.info("::::LLLL" + in);
@@ -187,8 +186,8 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 							String encryptPassword=encryptUtil.encrypt(passwordEncode);
 							json.put("password", encryptPassword);
 
-//							String xml = XML.toString(json);
-							in.addValue("signupXml", json);
+							String jsonString = json.toString();
+							in.addValue("signupXml", jsonString);
 							in.addValue("Type", "insertCompanyDetails");
 							log.info("::::LLLL" + in);
 							Map<String, Object> res = simpleJdbcCall.execute(in);
@@ -272,8 +271,8 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 			json.put("companyaddress", employerSignup.getCompanyaddress());
 			json.put("company_id", employerSignup.getCompanyid());
 
-//			String xml = XML.toString(json);
-			in.addValue("signupXml", json);
+			String jsonString = json.toString();
+			in.addValue("signupXml", jsonString);
 			// in.addValue("AttachmentData", "");
 			in.addValue("Type", "updateCompanyDetails");
 			log.info("::::LLLL" + in);
