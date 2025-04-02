@@ -299,7 +299,7 @@ public class LoginServiceImpl  implements LoginService{
 					log.info("encodedPassword :: "+encodedPassword);
 					String encryptedPassword =encryptUtil.encrypt(encodedPassword);
 					log.info("encryptedPassword :: "+encryptedPassword);
-					String updateQuery = "UPDATE hfj_company_user_master SET password=? WHERE candidate_email=?";
+					String updateQuery = "UPDATE hfj_candidate_user_master SET password=? WHERE candidate_email=?";
 					int updateResult = jdbcTemplate.update(updateQuery,encryptedPassword,loginRequest.getUsername());
 					if(updateResult>0) {
 						forgotPasswordResponse.setPasswordUpdated(true);

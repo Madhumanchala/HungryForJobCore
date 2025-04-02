@@ -14,6 +14,7 @@ public class PricingDetails {
 	private String cvViews;	
 	private String Validity;	
 	private String Status;
+	private Integer priority;
 	
 	
 

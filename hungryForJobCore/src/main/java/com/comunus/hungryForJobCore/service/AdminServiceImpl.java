@@ -1,22 +1,25 @@
 package com.comunus.hungryForJobCore.service;
 
-import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
-import org.json.XML;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Service;
 
 import com.comunus.hungryForJobCore.model.APIErrorModel;
 import com.comunus.hungryForJobCore.model.AdminModel;
+import com.comunus.hungryForJobCore.model.Dashboard;
 import com.comunus.hungryForJobCore.model.ResponseModel;
 import com.comunus.hungryForJobCore.model.ServiceResponseWrapperModel;
 
@@ -36,38 +39,25 @@ public class AdminServiceImpl implements AdminService {
     JdbcTemplate jdbcTemplate;
 
     @Override
-    public ServiceResponseWrapperModel<ResponseModel> getbusinessUsersDetails() {
+    public ServiceResponseWrapperModel<ResponseModel> updateplanpriority(Dashboard dash) {
         ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
-        ResponseModel resp = new ResponseModel();
-        List<AdminModel> businessUsersDetails = new ArrayList<>();
         try {
-            String sql = "select company.logo, company.companyName, plan.name, planDetails.gst_no, planDetails.utr_no, planDetails.validity, \r\n"
-            		+ "  planDetails.status from hfj_candidate_company_master as company inner join hfj_job_plan as \r\n"
-            		+ "  planDetails on company.company_id = planDetails.companyId inner join hfj_employer_price_details \r\n"
-            		+ "  as plan on planDetails.plan_id = plan.ID where planDetails.status = '1'";
-            List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql);
-            for (Map<String, Object> map : rows) {
-                AdminModel details = new AdminModel();
-                
-                // Check if the logo is not null and convert it to Base64
-                if (map.get("logo") != null) {
-                    byte[] logoBytes = (byte[]) map.get("logo");
-                    String base64Logo = Base64.getEncoder().encodeToString(logoBytes);
-                    details.setLogo(base64Logo);
-                } else {
-                    details.setLogo(null);
-                }
-
-                details.setCompanyName(map.get("companyName") != null ? map.get("companyName").toString() : null);
-                details.setName(map.get("name") != null ? map.get("name").toString() : null);
-                details.setGst_no(map.get("gst_no") != null ? map.get("gst_no").toString() : null);
-                details.setUtr_no(map.get("utr_no") != null ? map.get("utr_no").toString() : null);
-                details.setValidity(map.get("validity") != null ? map.get("validity").toString() : null);
-                details.setStatus(map.get("status") != null ? map.get("status").toString() : null);
-                businessUsersDetails.add(details);
-            }
-            resp.setFetchBusinessUsersDetails(businessUsersDetails);
-            response.setData(resp);
+            
+        	SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data",new JSONObject(dash)).addValue("flag",dash.getType());
+			
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_PRICE_MASTER").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			if((Integer) out.get("sp_status") == 0)
+			{
+				response.setErrors(new APIErrorModel("0000", "Inserted Successfully"));
+			}else
+			{
+				response.setErrors(new APIErrorModel("0000", "failed to insert "));
+			}
+       
             response.setErrors(new APIErrorModel("0000", "Successfully fetched the Data"));
 
         } catch (Exception e) {
@@ -80,19 +70,56 @@ public class AdminServiceImpl implements AdminService {
     public ServiceResponseWrapperModel<ResponseModel> UpdatePlanStatus(AdminModel companyplanDetails) {
     	ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
         try {
-            String sql = "UPDATE hfj_job_plan SET status = ? WHERE gst_no = ?";
-            log.info(">>>>>>>>>>>>>>companyplanDetails>>>>>>>" + companyplanDetails.getStatus());
-            log.info(">>>>>>>>>>>>>getGst_no>>>>>>>>>" + companyplanDetails.getGst_no());
+        	
+        	if(Optional.ofNullable(companyplanDetails.getStatus()).filter(s -> !s.isEmpty()).isPresent())
+        	{
+        		String sql = "UPDATE hfj_job_plan SET status = ? WHERE id = ?";
 
-            int result = jdbcTemplate.update(sql,companyplanDetails.getStatus(),companyplanDetails.getGst_no());
-log.info(">>>>>>>>>>>>>>>>>>>>>>" + result);
-            if (result > 0) {
-				log.info("Data Updated Successfully");
-				response.setErrors(new APIErrorModel("0000", "Data Updated Successfully"));
-			} else {
-				log.info("Error While Updating");
-				response.setErrors(new APIErrorModel("1111", "Something Went Wrong"));
-			}
+                int result = jdbcTemplate.update(sql,companyplanDetails.getStatus(),companyplanDetails.getId());
+                if (result > 0) {
+    				log.info("Data Updated Successfully");
+    				response.setErrors(new APIErrorModel("0000", "Data Updated Successfully"));
+    			} else {
+    				log.info("Error While Updating");
+    				response.setErrors(new APIErrorModel("1111", "Something Went Wrong"));
+    			}
+                
+        	}else
+        	{
+        		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+        		LocalDate startDate = LocalDate.parse(companyplanDetails.getStartDate(), formatter);
+        		
+        		 LocalDate currentDate = LocalDate.now();
+        		 if(startDate.equals(currentDate))
+        		 {
+        			 String sql = "UPDATE hfj_job_plan SET start_date = ?,status=1 WHERE id = ?";
+
+                     int result = jdbcTemplate.update(sql,companyplanDetails.getStartDate(),companyplanDetails.getId());
+                     if (result > 0) {
+         				log.info("Data Updated Successfully");
+         				response.setErrors(new APIErrorModel("0000", "Data Updated Successfully"));
+         			} else {
+         				log.info("Error While Updating");
+         				response.setErrors(new APIErrorModel("1111", "Something Went Wrong"));
+         			}
+                     
+        		 }else
+        		 {
+        			 String sql = "UPDATE hfj_job_plan SET start_date = ?,status=4 WHERE id = ?";
+
+                     int result = jdbcTemplate.update(sql,companyplanDetails.getStartDate(),companyplanDetails.getId());
+                     if (result > 0) {
+         				log.info("Data Updated Successfully");
+         				response.setErrors(new APIErrorModel("0000", "Data Updated Successfully"));
+         			} else {
+         				log.info("Error While Updating");
+         				response.setErrors(new APIErrorModel("1111", "Something Went Wrong"));
+         			}
+        		 }
+        		
+        		
+        	}
+            
 
         } catch (Exception e) {
             e.printStackTrace();
@@ -101,27 +128,26 @@ log.info(">>>>>>>>>>>>>>>>>>>>>>" + result);
         return response;
 	}
 
-    public ServiceResponseWrapperModel<ResponseModel> getRegisterCompanyDetails() {
+    public ServiceResponseWrapperModel<ResponseModel> registerPlanDetails(Dashboard dash) {
         ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
-        ResponseModel resp = new ResponseModel();
-        List<AdminModel> registerCompanyDetails = new ArrayList<>();
         try {
-            String sql = "select companyName, fullName, industry, companyEmailId, mobileNo, hiringFor from  hfj_candidate_company_master";
-            List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql);
-            for (Map<String, Object> map : rows) {
-                AdminModel details = new AdminModel();
-
-                details.setCompanyName(map.get("companyName") != null ? map.get("companyName").toString() : null);
-                details.setName(map.get("fullName") != null ? map.get("fullName").toString() : null);
-                details.setIndustry(map.get("industry") != null ? map.get("industry").toString() : null);
-                details.setCompanyEmailId(map.get("companyEmailId") != null ? map.get("companyEmailId").toString() : null);
-                details.setMobileNo(map.get("mobileNo") != null ? map.get("mobileNo").toString() : null);
-                registerCompanyDetails.add(details);
-            }
-            resp.setRegisterCompanyDetails(registerCompanyDetails);
-            response.setData(resp);
-            response.setErrors(new APIErrorModel("0000", "Successfully fetched the Data"));
-
+        	
+        	dash.setPlanValidity(dash.getPlanDays()+" "+dash.getPlanNumber());
+        	SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data",new JSONObject(dash)).addValue("flag","insertpricedetails");
+			
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_PRICE_MASTER").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			if((Integer) out.get("sp_status") == 0)
+			{
+				response.setErrors(new APIErrorModel("0000", "Inserted Successfully"));
+			}else
+			{
+				response.setErrors(new APIErrorModel("0000", "failed to insert "));
+			}
+       
         } catch (Exception e) {
             e.printStackTrace();
             log.error("Error fetching business users details", e);
@@ -129,34 +155,251 @@ log.info(">>>>>>>>>>>>>>>>>>>>>>" + result);
         return response;
     }
     
-    public ServiceResponseWrapperModel<ResponseModel> getVerificationPendingDetails() {
+    public ServiceResponseWrapperModel<ResponseModel> adminpricingplandetails(AdminModel admin) {
         ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
         ResponseModel resp = new ResponseModel();
-        List<AdminModel> verificationPendingDetails = new ArrayList<>();
+        List<Dashboard> plandetails = new ArrayList<>();
         try {
-            String sql = "select distinct company.logo, company.companyName, plan.name, planDetails.gst_no, planDetails.utr_no from \r\n"
-            		+ "  hfj_candidate_company_master as \r\n"
-            		+ "  company inner join hfj_job_plan as planDetails on company.company_id = planDetails.companyId inner join\r\n"
-            		+ "  hfj_employer_price_details as plan  on planDetails.plan_id = plan.ID where \r\n"
-            		+ "  planDetails.status = '0' || planDetails.gst_no is null || planDetails.utr_no is null || plan.name is null";
-            List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql);
-            for (Map<String, Object> map : rows) {
-                AdminModel details = new AdminModel();
-                if (map.get("logo") != null) {
-                    byte[] logoBytes = (byte[]) map.get("logo");
-                    String base64Logo = Base64.getEncoder().encodeToString(logoBytes);
-                    details.setLogo(base64Logo);
-                } else {
-                    details.setLogo(null);
-                }
-                details.setCompanyName(map.get("companyName") != null ? map.get("companyName").toString() : null);
-                details.setName(map.get("name") != null ? map.get("name").toString() : null);
-                details.setGst_no(map.get("gst_no") != null ? map.get("gst_no").toString() : null);
-                details.setUtr_no(map.get("utr_no") != null ? map.get("utr_no").toString() : null);
-                verificationPendingDetails.add(details);
-            }
-            resp.setVerificationPendingDetails(verificationPendingDetails);
+        	
+        	SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data","{}").addValue("flag","plandetails");
+			
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_PRICE_MASTER").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			if((Integer) out.get("sp_status") == 0)
+			{
+				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
+				for (Map<String, Object> map : resultSet) {
+					
+					Dashboard pricedetails = new Dashboard();
+					pricedetails.setPlanId(Optional.ofNullable(map.get("ID")).map(Object::toString).orElse(""));
+					pricedetails.setPlanName(Optional.ofNullable(map.get("NAME")).map(Object::toString).orElse(""));
+					pricedetails.setPlanPrice(Optional.ofNullable(map.get("PRICE")).map(Object::toString).orElse(""));
+					pricedetails.setPlanUser(Optional.ofNullable(map.get("USER_ACCESS")).map(Object::toString).map(value -> value.replace("User", "").trim()).orElse("0"));;
+					pricedetails.setPlanJobPost(Optional.ofNullable(map.get("JOB_POSTINGS")).map(Object::toString).map(value -> {
+						if(value.equals("X"))
+						{
+							return "0";
+						}else
+						{
+							return value.replace("Postings", "").trim();
+						}
+					}).orElse(""));
+					pricedetails.setPlanSearch(Optional.ofNullable(map.get("SEARCHES")).map(Object::toString).orElse(""));
+					pricedetails.setPlanCV(Optional.ofNullable(map.get("CV_VIEWS")).map(Object::toString).orElse(""));
+					pricedetails.setPlanDays(Optional.ofNullable(map.get("VALIDITY")).map(Object::toString).map(value ->{
+						String parts[]=value.split(" ",2);
+						if(parts.length == 2)
+						{
+							pricedetails.setPlanNumber(parts[0]);
+							return parts[1];
+						}else
+						{
+							pricedetails.setPlanNumber("0");
+							return value;
+						}
+					}).orElse(""));
+					pricedetails.setPlanStatus(Optional.ofNullable(map.get("STATUS")).map(Object::toString).orElse("0"));
+					pricedetails.setPlanPriority(Optional.ofNullable(map.get("PRIORITY")).map(Object::toString).orElse("0"));
+					plandetails.add(pricedetails);
+					
+				}
+				resp.setPlandetails(plandetails);
+			}
+			
             response.setData(resp);
+            response.setErrors(new APIErrorModel("0000", "Successfully fetched the Data"));
+        } catch (Exception e) {
+            e.printStackTrace();
+            log.error("Error fetching business users details", e);
+        }
+        return response;
+    }
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> getListOfCompanyDetails(AdminModel admin) {
+		// TODO Auto-generated method stub
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		List<AdminModel> listedcompanydetails = new ArrayList<>();
+		List<Dashboard> plandetails = new  ArrayList<>();
+		String adminstatus=Optional.ofNullable(admin.getAdminstatus()).orElse("");
+		String flagvalue=null;
+		try {
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data","{}").addValue("flag","countoflistedcompany");
+			
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_ADMIN_INUP").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			if((Integer) out.get("sp_status") == 0)
+			{
+				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
+				for (Map<String, Object> map : resultSet) {
+					AdminModel countOfCompany = new AdminModel();
+					countOfCompany.setCountActive(Optional.ofNullable(map.get("active")).map(Object:: toString).orElse("0"));
+					countOfCompany.setCountRegister(Optional.ofNullable(map.get("registered")).map(Object::toString).orElse("0"));
+					countOfCompany.setCountPending(Optional.ofNullable(map.get("pending")).map(Object::toString).orElse("0"));
+					countOfCompany.setCountFailure(Optional.ofNullable(map.get("failure")).map(Object::toString).orElse("0"));
+					countOfCompany.setCountExpired(Optional.ofNullable(map.get("expired")).map(Object::toString).orElse("0"));
+					countOfCompany.setCountProcessing(Optional.ofNullable(map.get("processing")).map(Object::toString).orElse("0"));
+					resp.setCountOfCompanyDetails(countOfCompany);
+				}
+			}
+			if(adminstatus.equals(""))
+			{
+				flagvalue="companyregisterdetails";
+			}else if(adminstatus.equals("Registered"))
+			{
+				flagvalue="companyregisterdetails";
+			}else
+			{
+				flagvalue="allcompanydetails";
+			}
+			
+			SimpleJdbcCall simpleJdbcCall_1 = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in_1 = new MapSqlParameterSource().addValue("Json_data","{}").addValue("flag",flagvalue);
+			
+			Map<String, Object> out_1 = simpleJdbcCall_1.withProcedureName("HFJ_ADMIN_INUP").execute(in_1);
+			log.info(out_1);
+			log.info(out_1.get("sp_status"));
+			log.info(out_1.get("message"));
+			if((Integer) out_1.get("sp_status") == 0)
+			{
+				List<Map<String, Object>> resultSet_1 = (List<Map<String, Object>>) out_1.get("#result-set-1");
+				for (Map<String, Object> map : resultSet_1) {
+					AdminModel details = new AdminModel();
+					details.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+					details.setCompanyName(Optional.ofNullable(map.get("companyName")).map(Object::toString).orElse(""));
+					details.setLogo(Optional.ofNullable(map.get("logo")).map(Object::toString).orElse(""));
+					details.setMobileNo(Optional.ofNullable(map.get("mobileNo")).map(Object::toString).orElse(""));
+					details.setName(Optional.ofNullable(map.get("fullName")).map(Object::toString).orElse(""));
+					details.setIndustry(Optional.ofNullable(map.get("industry")).map(Object::toString).orElse(""));
+					details.setPlanName(Optional.ofNullable(map.get("NAME")).map(Object::toString).orElse(""));
+					details.setStatus(Optional.ofNullable(map.get("status")).map(Object::toString).orElse(""));
+					details.setAmount(Optional.ofNullable(map.get("amount")).map(Object::toString).orElse(""));
+					details.setUserAccess(Optional.ofNullable(map.get("USER_ACCESS")).map(Object::toString).orElse(""));
+					details.setUtr_no(Optional.ofNullable(map.get("utr_no")).map(Object::toString).orElse(""));
+					details.setUtrDate(Optional.ofNullable(map.get("utr_date")).map(Object::toString).map(value ->{
+						String[] parts = value.split("-");
+						return parts.length == 3?parts[2]+"-"+parts[1]+"-"+parts[0]:value;
+					}).orElse(""));
+					details.setValidity(Optional.ofNullable(map.get("VALIDITY")).map(Object::toString).map(value ->{
+						String[] parts = value.split("-");
+						return parts.length == 3?parts[2]+"-"+parts[1]+"-"+parts[0]:value;
+					}).orElse(""));
+					details.setGst_no(Optional.ofNullable(map.get("gst_no")).map(Object::toString).orElse(""));
+					details.setCompanyEmailId(Optional.ofNullable(map.get("companyEmailId")).map(Object::toString).orElse(""));
+					details.setPlanStart(Optional.ofNullable(map.get("start_date")).map(Object::toString).orElse(""));
+					details.setStatuscolor(
+						    Optional.ofNullable(adminstatus)
+						        .map(status -> {
+						            if (status.equals("Active")) {
+						                return "success";
+						            }else if(status.equals("Pending"))
+						            {
+						            	return "pending";
+						            }else if(status.equals("Failure"))
+						            {
+						            	return "failure";
+						            }else if(status.equals("Expired"))
+						            {
+						            	return "expired";
+						            }else if(status.equals("Processing"))
+						            {
+						            	return "Processing";
+						            }
+						            else {
+						                return ""; // Must return something for other cases
+						            }
+						        })
+						        .orElse("") // Handles null values
+						);
+					listedcompanydetails.add(details);
+				}
+			}
+			if("Active".equals(admin.getAdminstatus()))
+			{
+				List<AdminModel> active = listedcompanydetails.stream().filter(company -> company.getStatus().equals("1")).collect(Collectors.toList());
+				resp.setRegisterCompanyDetails(active);
+
+			}else if("Pending".equals(admin.getAdminstatus()))
+			{
+				List<AdminModel> active = listedcompanydetails.stream().filter(company -> company.getStatus().equals("0")).collect(Collectors.toList());
+				resp.setRegisterCompanyDetails(active);
+			}else if("Failure".equals(admin.getAdminstatus()))
+			{
+				List<AdminModel> active = listedcompanydetails.stream().filter(company -> company.getStatus().equals("2")).collect(Collectors.toList());
+				resp.setRegisterCompanyDetails(active);
+			}else if("Expired".equals(admin.getAdminstatus()))
+			{
+				List<AdminModel> active = listedcompanydetails.stream().filter(company -> company.getStatus().equals("3")).collect(Collectors.toList());
+				resp.setRegisterCompanyDetails(active);
+			}
+			else if("Processing".equals(admin.getAdminstatus()))
+			{
+				List<AdminModel> active = listedcompanydetails.stream().filter(company -> company.getStatus().equals("4")).collect(Collectors.toList());
+				resp.setRegisterCompanyDetails(active);
+			}
+			else
+			{
+				resp.setRegisterCompanyDetails(listedcompanydetails);
+			}
+			
+			SimpleJdbcCall simpleJdbcCall_2 = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in_2 = new MapSqlParameterSource().addValue("Json_data","{}").addValue("flag","pricedetail");
+			
+			Map<String, Object> out_2 = simpleJdbcCall_2.withProcedureName("HFJ_PRICE_MASTER").execute(in_2);
+			log.info(out_2);
+			log.info(out_2.get("sp_status"));
+			log.info(out_2.get("message"));
+			if((Integer) out_2.get("sp_status") == 0)
+			{
+				List<Map<String, Object>> resultSet_1 = (List<Map<String, Object>>) out_2.get("#result-set-1");
+				for (Map<String, Object> map : resultSet_1) {
+					
+					Dashboard pricedetails = new Dashboard();
+					pricedetails.setId(Optional.ofNullable(map.get("ID")).map(Object::toString).orElse(""));
+					pricedetails.setPlanName(Optional.ofNullable(map.get("NAME")).map(Object::toString).orElse(""));
+					plandetails.add(pricedetails);
+				}
+				resp.setPlandetails(plandetails);
+			}
+			response.setData(resp);
+			response.setErrors(new APIErrorModel("0000", "Successfully fetched the Data"));
+		} catch (Exception e) {
+			// TODO: handle exception
+			e.printStackTrace();
+			log.info("Exception is Occured ==== "+e.getMessage());
+			 response.setErrors(new APIErrorModel("1111", "failed"));
+		}
+		return response;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> updateplandetails(Dashboard dash) {
+
+        ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+        try {
+        	dash.setPlanValidity(dash.getPlanDays()+" "+dash.getPlanNumber());
+        	SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data",new JSONObject(dash)).addValue("flag","updateplandetails");
+			
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_PRICE_MASTER").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			if((Integer) out.get("sp_status") == 0)
+			{
+				response.setErrors(new APIErrorModel("0000", "updated Successfully"));
+			}else
+			{
+				response.setErrors(new APIErrorModel("0000", "failed to insert "));
+			}
+       
             response.setErrors(new APIErrorModel("0000", "Successfully fetched the Data"));
 
         } catch (Exception e) {
@@ -164,5 +407,7 @@ log.info(">>>>>>>>>>>>>>>>>>>>>>" + result);
             log.error("Error fetching business users details", e);
         }
         return response;
-    }
+	}
+
+	
 }

@@ -101,6 +101,14 @@ public class WebSecurityConfig {
 						.antMatchers("/empaddCandidates").permitAll()
 						.antMatchers("/searchedJob").permitAll()
 						.antMatchers("/expireOtp").permitAll()
+						
+						
+						.antMatchers("/admindashboard").permitAll()
+						.antMatchers("/updatePlanStatus").permitAll()
+						.antMatchers("/adminpricingplandetails").permitAll()
+						.antMatchers("/registerPlanDetails").permitAll()
+						.antMatchers("/updateplanpriority").permitAll()
+						.antMatchers("/updateplandetails").permitAll()
 						.anyRequest().authenticated());
 
 		http.authenticationProvider(authenticationProvider());

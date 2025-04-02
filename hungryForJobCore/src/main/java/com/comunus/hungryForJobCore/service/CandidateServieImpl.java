@@ -774,7 +774,7 @@ public class CandidateServieImpl implements CandidateService {
 					
 				}
 				
-				String sql8 = "SELECT usermaster.candidate_email,pDetails.candidate_name,pDetails.profile_image,cvdetail.cv,usermaster.created_date,usermaster.last_login\r\n"
+				String sql8 = "SELECT usermaster.candidate_email,pDetails.candidate_name,pDetails.profile_image,cvdetail.cv,usermaster.created_date,usermaster.last_login,cvdetail.created_date as cv_created_date,cvdetail.modified_date as cv_modified_date\r\n"
 						+ "FROM HFJ_CANDIDATE_USER_MASTER usermaster \r\n"
 						+ "left outer join hfj_candidate_personal_details pDetails\r\n"
 						+ " on pDetails.candidate_id=usermaster.candidate_id \r\n"
@@ -817,6 +817,20 @@ public class CandidateServieImpl implements CandidateService {
 				        String formattedDate = date.format(outputFormatter);
 				        career.setLastActive(formattedDate);
 					}
+					String cvCreatedDate=Optional.ofNullable(map.get("cv_created_date")).map(Object::toString).map(datetime -> datetime.split("T")[0]).orElse(null);
+					String cvmodifiedDate=Optional.ofNullable(map.get("cv_modified_date")).map(Object::toString).map(datetime -> datetime.split("T")[0]).orElse(null);
+					if(cvmodifiedDate!=null)
+					{
+						 LocalDate fixedDate = LocalDate.parse(cvmodifiedDate);
+					     String formattedDate = fixedDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"));
+						career.setCvUploadedDate("Uploaded on "+formattedDate);
+					}else
+					{
+						LocalDate fixedDate = LocalDate.parse(cvCreatedDate);
+					     String formattedDate = fixedDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"));
+						career.setCvUploadedDate("Uploaded on "+formattedDate);
+					}
+					
 					career.setCandidateId(candidateId);
 				}
 				
@@ -903,12 +917,12 @@ public class CandidateServieImpl implements CandidateService {
 			String sql = "SELECT qualification_type,course,specialization,course_type,university,grading_system FROM hfj_candidate_education_details WHERE candidate_id=?";
 			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, education.getCandidateId());
 			for (Map<String, Object> map : rows) {
-				resp.setQualificationId(map.get("qualification_type").toString());
-				resp.setCourseId(map.get("course").toString());
-				resp.setSpecializationId(map.get("specialization").toString());
-				resp.setCourseTypeId(map.get("course_type").toString());
-				resp.setInstituteId(map.get("university").toString());
-				resp.setGradingSystemId(map.get("grading_system").toString());
+				resp.setQualificationId(Optional.ofNullable(map.get("qualification_type")).map(Object::toString).orElse(""));
+				resp.setCourseId(Optional.ofNullable(map.get("course")).map(Object::toString).orElse(""));
+				resp.setSpecializationId(Optional.ofNullable(map.get("specialization")).map(Object::toString).orElse(""));
+				resp.setCourseTypeId(Optional.ofNullable(map.get("course_type")).map(Object::toString).orElse(""));
+				resp.setInstituteId(Optional.ofNullable(map.get("university")).map(Object::toString).orElse(""));
+				resp.setGradingSystemId(Optional.ofNullable(map.get("grading_system")).map(Object::toString).orElse(""));
 			}
 			HighestQualification=signupserviceimpl.fetchDropDownData("getHighestQualification");
 			Course=signupserviceimpl.fetchDropDownDataById("getCourseById","",education.getCandidateId());
@@ -944,7 +958,7 @@ public class CandidateServieImpl implements CandidateService {
 			JSONObject obj = new JSONObject();
 			obj.put("candidateId",career.getCandidateId());
 			obj.put("qualificationType", educDetails.get("highestQualification"));
-			if(educDetails.get("institute").equals("others"))
+			if(Optional.ofNullable(educDetails).map(map -> map.get("institute")).filter("others"::equals).isPresent())
 			{
 				try {
 					 String university=insertInstitute(educDetails);

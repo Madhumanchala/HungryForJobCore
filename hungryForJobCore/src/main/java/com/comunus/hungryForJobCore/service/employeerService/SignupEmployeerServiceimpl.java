@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -393,8 +394,10 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 				pricingDetails.setCvViews((String) map.get("CV_VIEWS"));
 				pricingDetails.setValidity((String) map.get("VALIDITY"));
 				pricingDetails.setStatus((String) map.get("STATUS"));
+				pricingDetails.setPriority(Integer.parseInt(map.get("PRIORITY").toString()));
 				allDetails.add(pricingDetails);
 			}
+			allDetails.sort(Comparator.comparingInt(pd -> pd.getPriority() == 0? Integer.MAX_VALUE:pd.getPriority()));
 			response.setData(allDetails);
 			response.setErrors(new APIErrorModel("0000", "Data Fetched Successfully "));
 		} else {
