@@ -16,6 +16,7 @@ import javax.servlet.http.HttpSession;
 
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -53,6 +54,9 @@ public class DashboardServiceimpl implements DashboardService {
 	
 	@Autowired
 	private HttpSession session;
+	
+	@Value("${employeruser.password}")
+	private String hungryforjobpassword;
 
 	@Override
 	public ServiceResponseWrapperModel<companyProfiledetails> companyprofile(
@@ -120,6 +124,7 @@ public class DashboardServiceimpl implements DashboardService {
 		} catch (Exception e) {
 			e.printStackTrace();
 			log.info("Exception in companyprofile " + e.getMessage());
+			profiledetails.setErrors(new APIErrorModel("1111", "fetched sucessfully"));
 			// TODO: handle exception
 		}
 
@@ -166,7 +171,7 @@ public class DashboardServiceimpl implements DashboardService {
 		String countadmin="1111";
 		try {
 			if (dashboard.getType().equals("createusers")) {
-				String password = "hungryforjob@123";
+				String password = hungryforjobpassword;
 				Integer count = jdbcTemplate.queryForObject(
 						"SELECT COUNT(*) FROM hfj_company_user_master WHERE user_email = ?", Integer.class,
 						dashboard.getEmailId());
@@ -211,14 +216,19 @@ public class DashboardServiceimpl implements DashboardService {
 					String sql = "Select VALUE from hfj_master_email where KEY_NAME='user.mail.subject'";
 					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql);
 					String subject = sqlquery.get(0).get("VALUE").toString();
-					subject = subject.replaceAll("<name>", "Hungryforjob Credtionals");
+					subject = subject.replaceAll("<name>", "HungryForJob Login Details");
+					
+					String employername = dashboard.getUserName();
+					String formattedname = Arrays.stream(employername.trim().split(" ")).filter(word -> !word.isEmpty()).map(word -> Character.toUpperCase(word.charAt(0))+ word.substring(1)).collect(Collectors.joining(" "));
+
 
 					String sql1 = "Select VALUE from hfj_master_email where KEY_NAME='user.mail.body'";
 					List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql1);
 					String body = sqlquery1.get(0).get("VALUE").toString();
-					body = body.replaceAll("<password>", password).replaceAll("<username>", dashboard.getEmailId());
+					body = body.replaceAll("<employer_password>", password).replaceAll("<employer_useremail>", dashboard.getEmailId())
+							.replaceAll("<employer_userName>", formattedname);
 
-					status = emailUtil.mailSend(dashboard.getEmailId(), subject, body);
+					status = emailUtil.mailSendHtml(dashboard.getEmailId(), subject, body);
 				}
 				
 				if (status.equals("0000")) {
@@ -376,7 +386,7 @@ public class DashboardServiceimpl implements DashboardService {
 			dashboard.setPassword(encrypt);
 			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
 			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
-					.addValue("flag", "newpassword");
+					.addValue("flag", dashboard.getType());
 
 			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
 			log.info(out);
@@ -614,7 +624,7 @@ public class DashboardServiceimpl implements DashboardService {
 		String status="1111";
 		try {
 			
-			String sql = "Select VALUE from hfj_master_email where KEY_NAME='jobplanupdate.mail.body'";
+			String sql = "Select VALUE from hfj_master_email where KEY_NAME='jobplanupdate.mail.subject'";
 			List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql);
 			String subject = sqlquery.get(0).get("VALUE").toString();
 			String utrdate=Arrays.stream(dashboard.getUtrDate().split("-")).sorted((a,b) -> -1).collect(Collectors.joining("-"));

@@ -83,6 +83,11 @@ public class UserDetailsServiceImpl implements UserDetailsService{
 			
 			
 			
+		}else if(roleType.equals("operations"))
+		{
+			session.setAttribute("querytype", "operations");
+			candidateUserMaster = getAdminOperations(username);
+			role="operations";
 		}
 		log.info("@@candidateUserMaster :"+candidateUserMaster);
 		if(true) {
@@ -94,6 +99,12 @@ public class UserDetailsServiceImpl implements UserDetailsService{
 				 user.setPassword(encryptUtil.decrypt(candidateAdminrMaster.get().getPassword()));
 				 
 			 }else if(role.equals("employeradmin"))
+			 {
+				 user.setId(candidateUserMaster.get().getCandidateId());
+				 user.setUsername(candidateUserMaster.get().getCandidateEmail());
+				 user.setPassword(encryptUtil.decrypt(candidateUserMaster.get().getPassword()));
+			 }
+			 else if(role.equals("operations"))
 			 {
 				 user.setId(candidateUserMaster.get().getCandidateId());
 				 user.setUsername(candidateUserMaster.get().getCandidateEmail());
@@ -145,6 +156,17 @@ public class UserDetailsServiceImpl implements UserDetailsService{
 	    try {
 	        return Optional.ofNullable(jdbcTemplate.queryForObject(
 	            "SELECT userid AS candidate_id, companyEmailId AS candidate_email, Password FROM hfj_candidate_company_master WHERE companyEmailId=?",
+	            new BeanPropertyRowMapper<>(CandidateUserMaster.class), username));
+	    } catch (EmptyResultDataAccessException e) {
+	        log.warn("No employer admin found for email: {}", username);
+	        return Optional.empty();
+	    }
+	}
+	
+	private Optional<CandidateUserMaster> getAdminOperations(String username) {
+	    try {
+	        return Optional.ofNullable(jdbcTemplate.queryForObject(
+	            "SELECT id AS candidate_id, emailId AS candidate_email, password FROM hfj_admin_user_master WHERE emailId=?",
 	            new BeanPropertyRowMapper<>(CandidateUserMaster.class), username));
 	    } catch (EmptyResultDataAccessException e) {
 	        log.warn("No employer admin found for email: {}", username);

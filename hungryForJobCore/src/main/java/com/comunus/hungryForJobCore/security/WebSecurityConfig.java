@@ -103,12 +103,13 @@ public class WebSecurityConfig {
 						.antMatchers("/expireOtp").permitAll()
 						
 						
-						.antMatchers("/admindashboard").permitAll()
-						.antMatchers("/updatePlanStatus").permitAll()
-						.antMatchers("/adminpricingplandetails").permitAll()
-						.antMatchers("/registerPlanDetails").permitAll()
-						.antMatchers("/updateplanpriority").permitAll()
-						.antMatchers("/updateplandetails").permitAll()
+//						.antMatchers("/admindashboard").permitAll()
+//						.antMatchers("/updatePlanStatus").permitAll()
+//						.antMatchers("/adminpricingplandetails").permitAll()
+//						.antMatchers("/registerPlanDetails").permitAll()
+//						.antMatchers("/updateplanpriority").permitAll()
+//						.antMatchers("/updateplandetails").permitAll()
+						.antMatchers("/adminchangepassword").permitAll()
 						.anyRequest().authenticated());
 
 		http.authenticationProvider(authenticationProvider());

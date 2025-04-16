@@ -31,4 +31,13 @@ public class AdminModel {
 	private String statuscolor;
 	private String startDate;
 	private String planStart;
+	private String companyId;
+	private String planSearch;
+	private String planClicks;
+	private String planJobpost;
+	private String countCviews;
+	private String countSearch;
+	private String countPosting;
+	private String planValidity;
+	private String planCv;
 }

@@ -9,10 +9,13 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
+import java.util.stream.Collectors;
 
 import org.apache.commons.codec.binary.Base64;
 import org.json.JSONArray;
@@ -86,10 +89,16 @@ public class SignUpServiceImpl implements SignUpService{
 //				return response;
 //			}
 			if (value == 0) {
-				String status = mail.mailSend(signup.getEmailInput(), "OTP", "Your otp is " + randomNo);
-				if (status.equals("0000")) {
+				String sql_1 = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.subject'";
+				List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_1);
+				String subject = sqlquery.get(0).get("VALUE").toString();
+				String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.body'";
+				List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+				String body = sqlquery1.get(0).get("VALUE").toString();
+				body = body.replaceAll("<candidate_otp>", String.valueOf(randomNo));
+				String status = mail.mailSendHtml(signup.getEmailInput(),subject ,body);
+				if (status.equals("0000")) {	
 					log.info("mail is sent to user");
-
 					SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate)
 							.withProcedureName("HFG_SIGNUP_INUP");
 					MapSqlParameterSource in = new MapSqlParameterSource();

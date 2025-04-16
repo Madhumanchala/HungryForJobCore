@@ -80,5 +80,30 @@ public class EmailUtil {
 		return status;
 	}
 	
+	public String mailSendHtml(String toMail, String mailSubject, String mailBody) {
+		String status="1111";
+		try {
+			MimeMessage message = mailSender.createMimeMessage();
+	        MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+	        
+	        helper.setFrom(mailSenderImpl.getUsername());
+	        helper.setTo(toMail);
+	        helper.setSubject(mailSubject);
+	        helper.setText(mailBody, true); 
+				try {
+					mailSender.send(message);
+					status="0000";
+				} catch (Exception e) {
+					e.printStackTrace();
+					status="1111";
+				}
+		} catch (Exception mex) {
+			mex.printStackTrace();
+			log.info("Exception in occured === "+mex.getMessage());
+			status="1111";
+		}
+		return status;
+	}
+	
 
 }

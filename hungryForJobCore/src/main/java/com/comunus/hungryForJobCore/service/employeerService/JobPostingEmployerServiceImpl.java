@@ -915,16 +915,23 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 			List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql);
 			String subject = sqlquery.get(0).get("VALUE").toString();
 			String utrdate=Arrays.stream(jobPlan.getUtrDate().split("-")).sorted((a,b) -> -1).collect(Collectors.joining("-"));
+			String employername = jobPlan.getContactname();
+			String formattedname = Arrays.stream(employername.trim().split(" ")).filter(word -> !word.isEmpty()).map(word -> Character.toUpperCase(word.charAt(0))+ word.substring(1)).collect(Collectors.joining(" "));
+			String companyname = jobPlan.getCompanyname();
+			String formattedcompanyname = Arrays.stream(companyname.trim().split(" ")).filter(word -> !word.isEmpty()).map(word -> Character.toUpperCase(word.charAt(0))+ word.substring(1)).collect(Collectors.joining(" "));
 			String sql1 = "Select VALUE from hfj_master_email where KEY_NAME='jobplan.mail.body'";
 			List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql1);
 			String body = sqlquery1.get(0).get("VALUE").toString();
-			body = body.replaceAll("<name>", jobPlan.getContactname()).replaceAll("<mobileno>", jobPlan.getMobileno())
-					.replaceAll("<companyname>", jobPlan.getCompanyname()).replaceAll("<emailId>", jobPlan.getEmailId())
-					.replaceAll("<gstno>", jobPlan.getGstNo()).replaceAll("<utrno>", jobPlan.getUtrNo())
-					.replaceAll("<utrdate>", utrdate ).replaceAll("<planname>", jobPlan.getPlanName())
-					.replaceAll("<planprice>", jobPlan.getPlanPrice());
+			body = body.replaceAll("<employer_name>", formattedname).replaceAll("<employer_utr>", jobPlan.getUtrNo())
+					.replaceAll("<employer_companyname>", formattedcompanyname).replaceAll("<employer_mobileno>", jobPlan.getMobileno())
+					.replaceAll("<employer_email>", jobPlan.getEmailId()).replaceAll("<employer_planname>", jobPlan.getPlanName())
+					.replaceAll("<employer_planamount>", jobPlan.getPlanPrice()).replaceAll("<employer_useraccess>", jobPlan.getPlanUserAccess())
+					.replaceAll("<employer_utrno>", jobPlan.getUtrNo()).replaceAll("<employer_utrdate>", utrdate)
+					.replaceAll("<employer_gstno>", jobPlan.getGstNo()).replaceAll("<employer_totalamount>", jobPlan.getPlanTotalAmount())
+					.replaceAll("<employer_jobpost>", jobPlan.getPlanJobPosting()).replaceAll("<employer_searches>", jobPlan.getPlanSearches())
+					.replaceAll("<employer_cv_views>", jobPlan.getPlanCvViews()).replaceAll("<employer_validity>", jobPlan.getPlanValidity());
 			
-			status=emailUtil.mailSend(jobPlan.getEmailId(), subject, body);
+			status=emailUtil.mailSendHtml(jobPlan.getEmailId(), subject, body);
 			if("0000".equals(status))
 			{
 				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
