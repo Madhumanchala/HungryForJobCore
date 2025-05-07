@@ -56,5 +56,7 @@ public class ResponseModel {
 	private Dashboard userdetails;
 	private List<Dashboard> manageUserDetails;
 	private List<Dashboard> plandetails;
+	private List<Dashboard> jobdetails;
+	private Dashboard countJobDetails;
 	
 }

@@ -25,4 +25,6 @@ public interface DashboardService {
 
 	ServiceResponseWrapperModel<ResponseModel> updatePlanDetails(Dashboard dashboard);
 
+	ServiceResponseWrapperModel<ResponseModel> dashboardjobdetails(Dashboard dashboard);
+
 }

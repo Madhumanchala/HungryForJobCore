@@ -6,11 +6,12 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Iterator;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.servlet.http.HttpSession;
 
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Service;
 import com.comunus.hungryForJobCore.employeer.Model.companyProfiledetails;
 import com.comunus.hungryForJobCore.exception.CustomException;
 import com.comunus.hungryForJobCore.model.APIErrorModel;
+import com.comunus.hungryForJobCore.model.AdminModel;
 import com.comunus.hungryForJobCore.model.Dashboard;
 import com.comunus.hungryForJobCore.model.DropDown;
 import com.comunus.hungryForJobCore.model.ResponseModel;
@@ -621,6 +623,7 @@ public class DashboardServiceimpl implements DashboardService {
 	public ServiceResponseWrapperModel<ResponseModel> updatePlanDetails(Dashboard dashboard) {
 		// TODO Auto-generated method stub
 		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		AdminModel plandetails = new AdminModel();
 		String status="1111";
 		try {
 			
@@ -630,13 +633,70 @@ public class DashboardServiceimpl implements DashboardService {
 			String utrdate=Arrays.stream(dashboard.getUtrDate().split("-")).sorted((a,b) -> -1).collect(Collectors.joining("-"));
 			String sql1 = "Select VALUE from hfj_master_email where KEY_NAME='jobplan.mail.body'";
 			List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql1);
-			String body = sqlquery1.get(0).get("VALUE").toString();
-			body = body.replaceAll("<name>", Optional.ofNullable(dashboard.getUserName()).orElse("") ).replaceAll("<mobileno>", Optional.ofNullable(dashboard.getMobileNo()).orElse(""))
-					.replaceAll("<companyname>",Optional.ofNullable(dashboard.getCompanyName()).orElse("")).replaceAll("<emailId>", Optional.ofNullable(dashboard.getEmailId()).orElse("") )
-					.replaceAll("<gstno>", Optional.ofNullable(dashboard.getGstno()).orElse("") ).replaceAll("<utrno>", Optional.ofNullable(dashboard.getUtrNo()).orElse(""))
-					.replaceAll("<utrdate>",Optional.ofNullable(dashboard.getUtrDate()).orElse("")).replaceAll("<planname>",Optional.ofNullable(dashboard.getPlanName()).orElse(""))
-					.replaceAll("<planprice>",Optional.ofNullable(dashboard.getPlanPrice()).orElse(""));
-			status=emailUtil.mailSend(dashboard.getEmailId(), subject, body);
+			String body = sqlquery1.get(0).get("VALUE").toString();	
+			
+//			body = body.replaceAll("<name>", Optional.ofNullable(dashboard.getUserName()).orElse("") ).replaceAll("<mobileno>", Optional.ofNullable(dashboard.getMobileNo()).orElse(""))
+//					.replaceAll("<companyname>",Optional.ofNullable(dashboard.getCompanyName()).orElse("")).replaceAll("<emailId>", Optional.ofNullable(dashboard.getEmailId()).orElse("") )
+//					.replaceAll("<gstno>", Optional.ofNullable(dashboard.getGstno()).orElse("") ).replaceAll("<utrno>", Optional.ofNullable(dashboard.getUtrNo()).orElse(""))
+//					.replaceAll("<utrdate>",Optional.ofNullable(dashboard.getUtrDate()).orElse("")).replaceAll("<planname>",Optional.ofNullable(dashboard.getPlanName()).orElse(""))
+//					.replaceAll("<planprice>",Optional.ofNullable(dashboard.getPlanPrice()).orElse(""));
+			
+			
+			String sql_3 = "select companymaster.fullName,plandetails.utr_no,companymaster.companyName,companymaster.mobileNo,companymaster.companyEmailId,pricedetails.NAME as planname,\r\n"
+					+ "plandetails.plan_amount,plandetails.user_access as USER_ACCESS,plandetails.utr_date,plandetails.gst_no,plandetails.amount,plandetails.job_posting as JOB_POSTINGS\r\n"
+					+ ",plandetails.SEARCHES as SEARCHES,plandetails.clicks as CV_VIEWS,plandetails.validity\r\n"
+					+ "  from hfj_job_plan plandetails\r\n"
+					+ "  left outer join hfj_employer_price_details pricedetails on plandetails.plan_id=pricedetails.ID\r\n"
+					+ "  left outer join hfj_candidate_company_master companymaster on companymaster.company_id=plandetails.companyId\r\n"
+					+ "  where plandetails.id=?";
+			
+			Map<String, Object> sqldetails = jdbcTemplate.queryForMap(sql_3, dashboard.getId());
+			plandetails.setName(Optional.ofNullable(sqldetails.get("fullName")).map(Object::toString).orElse(""));
+			plandetails.setUtr_no(Optional.ofNullable(sqldetails.get("utr_no")).map(Object::toString).orElse(""));
+			plandetails.setCompanyName(
+					Optional.ofNullable(sqldetails.get("companyName")).map(Object::toString).orElse(""));
+			plandetails.setMobileNo(Optional.ofNullable(sqldetails.get("mobileNo")).map(Object::toString).orElse(""));
+			plandetails.setCompanyEmailId(
+					Optional.ofNullable(sqldetails.get("companyEmailId")).map(Object::toString).orElse(""));
+			plandetails.setPlanName(Optional.ofNullable(sqldetails.get("planname")).map(Object::toString).orElse(""));
+			plandetails.setPlanAmount(Optional.ofNullable(sqldetails.get("plan_amount")).map(Object::toString).orElse(""));
+			plandetails.setUserAccess(Optional.ofNullable(sqldetails.get("USER_ACCESS")).map(Object::toString).orElse(""));
+			plandetails.setUtrDate(
+					Optional.ofNullable(sqldetails.get("utr_date")).map(Object::toString).map(s ->{
+						String[] parts = s.split("-");
+						Collections.reverse(Arrays.asList(parts));
+						return String.join("-", parts);
+					}).orElse(""));
+			plandetails.setGst_no(Optional.ofNullable(sqldetails.get("gst_no")).map(Object::toString).orElse(""));
+			plandetails.setAmount(Optional.ofNullable(sqldetails.get("amount")).map(Object::toString).orElse(""));
+			plandetails.setPlanJobpost(
+					Optional.ofNullable(sqldetails.get("JOB_POSTINGS")).map(Object::toString).orElse(""));
+			plandetails.setPlanSearch(Optional.ofNullable(sqldetails.get("SEARCHES")).map(Object::toString).orElse(""));
+			plandetails.setPlanCv(Optional.ofNullable(sqldetails.get("CV_VIEWS")).map(Object::toString).orElse(""));
+			String validity = Stream.of(sqldetails.get("validity")).filter(v -> v != null).map(Object::toString)
+					.map(s -> {
+						String[] parts = s.split("-");
+						Collections.reverse(Arrays.asList(parts));
+						return String.join("-", parts);
+					}).findFirst().orElse("");
+			plandetails.setValidity(validity);	
+			
+			String employername = plandetails.getName();
+			String formattedname = Arrays.stream(employername.trim().split(" ")).filter(word -> !word.isEmpty()).map(word -> Character.toUpperCase(word.charAt(0))+ word.substring(1)).collect(Collectors.joining(" "));
+			String companyname = plandetails.getCompanyName();
+			String formattedcompanyname = Arrays.stream(companyname.trim().split(" ")).filter(word -> !word.isEmpty()).map(word -> Character.toUpperCase(word.charAt(0))+ word.substring(1)).collect(Collectors.joining(" "));
+			body = body.replaceAll("<employer_name>", formattedname).replaceAll("<employer_utr>", plandetails.getUtr_no())
+					.replaceAll("<employer_companyname>", formattedcompanyname).replaceAll("<employer_mobileno>", plandetails.getMobileNo())
+					.replaceAll("<employer_email>", plandetails.getCompanyEmailId()).replaceAll("<employer_planname>", plandetails.getPlanName())
+					.replaceAll("<employer_planamount>", plandetails.getPlanAmount()).replaceAll("<employer_useraccess>", plandetails.getUserAccess())
+			
+					.replaceAll("<employer_utrno>", plandetails.getUtr_no()).replaceAll("<employer_utrdate>", plandetails.getUtrDate())
+			
+					.replaceAll("<employer_gstno>", plandetails.getGst_no()).replaceAll("<employer_totalamount>", plandetails.getAmount())
+					.replaceAll("<employer_jobpost>", plandetails.getPlanJobpost()).replaceAll("<employer_searches>", plandetails.getPlanSearch())
+					.replaceAll("<employer_cv_views>", plandetails.getPlanCv()).replaceAll("<employer_validity>", plandetails.getValidity());
+			
+			status=emailUtil.mailSendHtml(dashboard.getEmailId(), subject, body);
 			if("0000".equals(status))
 			{
 				dashboard.setUtrDate(utrdate);
@@ -666,6 +726,73 @@ public class DashboardServiceimpl implements DashboardService {
 			// TODO: handle exception
 			e.printStackTrace();
 			log.info("exception is occured === "+e.getMessage());
+		}
+		return response;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> dashboardjobdetails(Dashboard dashboard) {
+		// TODO Auto-generated method stub
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		List<Dashboard> dash = new ArrayList<>();
+		Dashboard countjobdetail = new Dashboard();
+		try {
+			
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
+					.addValue("flag", "employerdashboard");
+
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_EMPLOYERDASHBOARD").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			
+			if ((Integer) out.get("sp_status") == 0) {
+				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
+				List<Map<String, Object>> resultSet1 = (List<Map<String, Object>>) out.get("#result-set-2");
+				for (Map<String, Object> map : resultSet) {
+					Dashboard jobdetails = new Dashboard();
+					jobdetails.setJobHeading(Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse(""));
+					jobdetails.setJobType(Optional.ofNullable(map.get("job_type")).map(Object::toString).orElse(""));
+					jobdetails.setId(Optional.ofNullable(map.get("ID")).map(Object::toString).orElse(""));
+					jobdetails.setPostingEndDate(Optional.ofNullable(map.get("posting_end_date")).map(Object::toString).orElse(""));
+					jobdetails.setPostingStartDate(Optional.ofNullable(map.get("created_date")).map(Object::toString).map(s->{
+						String[] parts=s.contains("T")?s.split("T")[0].split("-"):s.split(" ")[0].split("-");
+						if(parts.length == 3)
+						{
+							return parts[2]+"-"+parts[1]+"-"+parts[0];
+						}else
+						{	
+							return "";
+						}
+					}).orElse(""));
+					jobdetails.setPostingApplied(Optional.ofNullable(map.get("applied")).map(Object::toString).orElse("0"));
+					jobdetails.setPostingScreening(Optional.ofNullable(map.get("screening")).map(Object::toString).orElse("0"));
+					jobdetails.setPostingInterview(Optional.ofNullable(map.get("interview")).map(Object::toString).orElse("0"));
+					jobdetails.setPostingHired(Optional.ofNullable(map.get("Hired")).map(Object::toString).orElse("0"));
+					jobdetails.setPostingTest(Optional.ofNullable(map.get("Test")).map(Object::toString).orElse("0"));
+					dash.add(jobdetails);
+				}
+				for (Map<String, Object> map : resultSet1) {
+					countjobdetail.setCountJobPosted(Optional.ofNullable(map.get("jobposted")).map(Object::toString).orElse(""));
+					countjobdetail.setCountJobShortlisted(Optional.ofNullable(map.get("shortlisted")).map(Object::toString).orElse(""));
+					countjobdetail.setCountJobApplicants(Optional.ofNullable(map.get("applicants")).map(Object::toString).orElse(""));
+					countjobdetail.setCountJobHired(Optional.ofNullable(map.get("hiredsuccess")).map(Object::toString).orElse(""));
+				}
+				response.setErrors(new APIErrorModel("0000", "Sucessfully fetched "));
+				resp.setCountJobDetails(countjobdetail);
+				resp.setJobdetails(dash);
+				
+			}else
+			{
+				response.setErrors(new APIErrorModel("1111", "error occurred"));
+			}
+			response.setData(resp);
+		} catch (Exception e) {
+			// TODO: handle exception
+			e.printStackTrace();
+			response.setErrors(new APIErrorModel("1010", "error occurred"));
 		}
 		return response;
 	}

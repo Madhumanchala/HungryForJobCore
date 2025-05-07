@@ -5,6 +5,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -80,7 +81,7 @@ public class AdminServiceImpl implements AdminService {
 		try {
 
 			String sql_3 = "select companymaster.companyEmailId,companymaster.fullName,companymaster.companyName,pricedetails.NAME,plandetails.utr_no,plandetails.start_date,plandetails.validity,\r\n"
-					+ " plandetails.amount,plandetails.user_access as USER_ACCESS,plandetails.job_posting as JOB_POSTINGS,plandetails.SEARCHES as SEARCHES,plandetails.clicks as CV_VIEWS\r\n"
+					+ " plandetails.amount,plandetails.user_access as USER_ACCESS,plandetails.job_posting as JOB_POSTINGS,plandetails.SEARCHES as SEARCHES,plandetails.clicks as CV_VIEWS,plandetails.utr_date,companymaster.mobileNo,plandetails.plan_amount,plandetails.gst_no\r\n"
 					+ " from hfj_job_plan plandetails\r\n"
 					+ " left outer join hfj_employer_price_details pricedetails on plandetails.plan_id=pricedetails.ID\r\n"
 					+ " left outer join hfj_candidate_company_master companymaster on companymaster.company_id=plandetails.companyId\r\n"
@@ -93,7 +94,11 @@ public class AdminServiceImpl implements AdminService {
 			plandetails
 					.setStartDate(Optional.ofNullable(sqldetails.get("start_date")).map(Object::toString).orElse(""));
 			String validity = Stream.of(sqldetails.get("validity")).filter(v -> v != null).map(Object::toString)
-					.findFirst().orElse("");
+					.map(s -> {
+						String[] parts = s.split("-");
+						Collections.reverse(Arrays.asList(parts));
+						return String.join("-", parts);
+					}).findFirst().orElse("");
 			plandetails.setValidity(validity);
 			plandetails.setAmount(Optional.ofNullable(sqldetails.get("amount")).map(Object::toString).orElse(""));
 			plandetails
@@ -105,18 +110,52 @@ public class AdminServiceImpl implements AdminService {
 			plandetails.setName(Optional.ofNullable(sqldetails.get("fullName")).map(Object::toString).orElse(""));
 			plandetails.setCompanyEmailId(
 					Optional.ofNullable(sqldetails.get("companyEmailId")).map(Object::toString).orElse(""));
+			plandetails.setUtrDate(
+					Optional.ofNullable(sqldetails.get("utr_date")).map(Object::toString).map(s ->{
+						String[] parts = s.split("-");
+						Collections.reverse(Arrays.asList(parts));
+						return String.join("-", parts);
+					}).orElse(""));
+			plandetails.setMobileNo(Optional.ofNullable(sqldetails.get("mobileNo")).map(Object::toString).orElse(""));
+			plandetails.setPlanAmount(Optional.ofNullable(sqldetails.get("plan_amount")).map(Object::toString).orElse(""));
+			plandetails.setGst_no(Optional.ofNullable(sqldetails.get("gst_no")).map(Object::toString).orElse(""));
 
 			if (Optional.ofNullable(companyplanDetails.getStatus()).filter(s -> !s.isEmpty()).isPresent()) {
-
+				
+				String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='planfailed.mail.subject'";
+				List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+				String subject = sqlquery.get(0).get("VALUE").toString();
+				String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='planfailed.mail.body'";
+				List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+				String body = sqlquery1.get(0).get("VALUE").toString();
+				LocalDate today = LocalDate.now();
+				DateTimeFormatter formatter1 = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+				String formattedDate = today.format(formatter1);
+				body = body.replaceAll("<employer_name>", plandetails.getName())
+						.replaceAll("<employer_companyname>", plandetails.getCompanyName())
+						.replaceAll("<employer_planname>", plandetails.getPlanName())
+						.replaceAll("<employer_utrno>", plandetails.getUtr_no())
+						.replaceAll("<employer_plantotalamount>", plandetails.getAmount())
+						.replaceAll("<employer_utrdate>", plandetails.getUtrDate())
+						.replaceAll("<employer_mobileno>", plandetails.getMobileNo())
+						.replaceAll("<employer_emailId>", plandetails.getCompanyEmailId())
+						.replaceAll("<employer_planamount>", plandetails.getPlanAmount())
+						.replaceAll("<employer_gstno>", plandetails.getGst_no());
+				
+				
 				String sql = "UPDATE hfj_job_plan SET status = ? WHERE id = ?";
-
-				int result = jdbcTemplate.update(sql, companyplanDetails.getStatus(), companyplanDetails.getId());
-				if (result > 0) {
-					log.info("Data Updated Successfully");
-					response.setErrors(new APIErrorModel("0000", "Data Updated Successfully"));
+				status = email.mailSendHtml(plandetails.getCompanyEmailId(), subject, body);
+				if (status.equals("0000")) {
+					int result = jdbcTemplate.update(sql, companyplanDetails.getStatus(), companyplanDetails.getId());
+					if (result > 0) {
+						log.info("Data Updated Successfully");
+						response.setErrors(new APIErrorModel("0000", "Data Updated Successfully"));
+					} else {
+						log.info("Error While Updating");
+						response.setErrors(new APIErrorModel("1111", "Something Went Wrong"));
+					}
 				} else {
-					log.info("Error While Updating");
-					response.setErrors(new APIErrorModel("1111", "Something Went Wrong"));
+					response.setErrors(new APIErrorModel("1111", "something mail got wrong"));
 				}
 
 			} else {
@@ -125,19 +164,49 @@ public class AdminServiceImpl implements AdminService {
 
 				LocalDate currentDate = LocalDate.now();
 				if (startDate.equals(currentDate)) {
-					String sql = "UPDATE hfj_job_plan SET start_date = ?,status=1 WHERE id = ?";
 
-					int result = jdbcTemplate.update(sql, companyplanDetails.getStartDate(),
-							companyplanDetails.getId());
-					if (result > 0) {
-						log.info("Data Updated Successfully");
-						response.setErrors(new APIErrorModel("0000", "Data Updated Successfully"));
+					String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='planactivation.mail.subject'";
+					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+					String subject = sqlquery.get(0).get("VALUE").toString();
+					String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='planactivation.mail.body'";
+					List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+					String body = sqlquery1.get(0).get("VALUE").toString();
+					LocalDate today = LocalDate.now();
+					DateTimeFormatter formatter1 = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+					String formattedDate = today.format(formatter1);
+					body = body.replaceAll("<employer_name>", plandetails.getName())
+							.replaceAll("<employer_activateddate>", plandetails.getStartDate())
+							.replaceAll("<employer_companyname>", plandetails.getCompanyName())
+							.replaceAll("<employer_planname>", plandetails.getPlanName())
+							.replaceAll("<employer_utrno>", plandetails.getUtr_no())
+							.replaceAll("<employer_planstart>", formattedDate)
+							.replaceAll("<employer_planend>", plandetails.getValidity())
+							.replaceAll("<employer_plantotalamount>", plandetails.getAmount())
+							.replaceAll("<employer_user>", plandetails.getUserAccess())
+							.replaceAll("<employer_posting>", plandetails.getPlanJobpost())
+							.replaceAll("<employer_searches>", plandetails.getPlanSearch())
+							.replaceAll("<employer_cvviews>", plandetails.getPlanCv());
+
+					status = email.mailSendHtml(plandetails.getCompanyEmailId(), subject, body);
+
+					if (status.equals("0000")) {
+						String sql = "UPDATE hfj_job_plan SET start_date = ?,status=1 WHERE id = ?";
+
+						int result = jdbcTemplate.update(sql, companyplanDetails.getStartDate(),
+								companyplanDetails.getId());
+						if (result > 0) {
+							log.info("Data Updated Successfully");
+							response.setErrors(new APIErrorModel("0000", "Data Updated Successfully"));
+						} else {
+							log.info("Error While Updating");
+							response.setErrors(new APIErrorModel("1111", "Something Went Wrong"));
+						}
 					} else {
-						log.info("Error While Updating");
-						response.setErrors(new APIErrorModel("1111", "Something Went Wrong"));
+						response.setErrors(new APIErrorModel("1111", "something mail got wrong"));
 					}
 
 				} else {
+
 					String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='planprocessing.mail.subject'";
 					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
 					String subject = sqlquery.get(0).get("VALUE").toString();

@@ -22,6 +22,7 @@ import org.springframework.stereotype.Component;
 
 import com.comunus.hungryForJobCore.model.AdminModel;
 import com.comunus.hungryForJobCore.model.ScheduledModel;
+import com.comunus.hungryForJobCore.util.EmailUtil;
 
 import lombok.extern.log4j.Log4j2;
 
@@ -31,6 +32,9 @@ public class Schedulerserviceimpl {
 
 	@Autowired
     JdbcTemplate jdbcTemplate;
+	
+	@Autowired
+	EmailUtil emailutil;
 	
 	@Scheduled(cron = "0 0 12,15,18,21,0 * * *")
 //	@Scheduled(cron = "0 * * * * *")  
@@ -236,18 +240,34 @@ public class Schedulerserviceimpl {
 	    }
 	}
 	
-//	@Scheduled(cron = "0 * * * * *")  
+	@Scheduled(cron = "0 0 10 * * *")  
 	public void schedulerCredits()
 	{
+		String status="0000";
+		HashMap<String, List<HashMap<String, String>>> values = new HashMap<>();
+		List<HashMap<String, String>> jobList = new ArrayList<>();
+		HashMap<String, String> jobhistory = new HashMap<>();
+		DateTimeFormatter formatter1 = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+		String formattedDate = LocalDateTime.now().format(formatter1);
+		
+		jobhistory.put("starttime", formattedDate);
+		jobhistory.put("job_name", "schedulerCredits");
+		
+		
 		List<AdminModel> listOfDetails = new ArrayList<>();
 		List<AdminModel> creditsdetails = new ArrayList<>();
+		
 		try {
+			
 			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
 			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data","{}").addValue("flag","jobplanactive");
 			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_ADMIN_INUP").execute(in);
+			jobhistory.put("job_group", "procedure name : HFJ_ADMIN_INUP and flag=jobplanactive");
 			log.info(out);
 			log.info(out.get("sp_status"));
 			log.info(out.get("message"));
+			jobhistory.put("status", out.get("sp_status").toString());
+			jobhistory.put("error_message", out.get("message").toString());
 			if((Integer) out.get("sp_status") == 0) {
 				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
 				List<Map<String, Object>> resultSet2 = (List<Map<String, Object>>) out.get("#result-set-2");
@@ -257,6 +277,9 @@ public class Schedulerserviceimpl {
 					plancredits.setPlanSearch(Optional.ofNullable(map.get("searches")).map(Object::toString).orElse(""));
 					plancredits.setPlanClicks(Optional.ofNullable(map.get("clicks")).map(Object::toString).orElse(""));
 					plancredits.setPlanJobpost(Optional.ofNullable(map.get("job_posting")).map(Object::toString).orElse(""));
+					plancredits.setCompanyEmailId(Optional.ofNullable(map.get("companyEmailId")).map(Object::toString).orElse(""));
+					plancredits.setName(Optional.ofNullable(map.get("fullName")).map(Object::toString).orElse(""));
+					plancredits.setPlanValidity(Optional.ofNullable(map.get("validity")).map(Object::toString).orElse(""));
 					listOfDetails.add(plancredits);
 				}
 				
@@ -287,21 +310,73 @@ public class Schedulerserviceimpl {
 					    .findFirst() // Get the first matching result
 					    .orElse(0); // Default value if no match is found
 				
-
+				int postingRemain= Integer.parseInt(adminModel.getPlanJobpost().trim()) - creditpost;
+				int searchRemain=  Integer.parseInt(adminModel.getPlanSearch().trim()) - creditSearch;
+				int cvRemain= Integer.parseInt(adminModel.getPlanClicks().trim()) - creditcv;
 				if(Integer.parseInt(adminModel.getPlanSearch().trim().toString()) == creditSearch)
 				{
+					String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='plancredit.mail.subject'";
+					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+					String subject = sqlquery.get(0).get("VALUE").toString();
+					String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='plancredit.mail.body'";
+					List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+					String body = sqlquery1.get(0).get("VALUE").toString();
+					body = body.replaceAll("<employer_name>",adminModel.getName()).replaceAll("<employer_expireplan>", adminModel.getPlanValidity())
+							.replaceAll("<employer_totalpointsposting>",adminModel.getPlanJobpost().trim())
+							.replaceAll("<employer_totalsearches>", adminModel.getPlanSearch().trim())
+							.replaceAll("<employer_totalcvviews>", adminModel.getPlanClicks().trim())
+							.replaceAll("<employer_remainposting>",String.valueOf(postingRemain))
+							.replaceAll("<employer_remainsearches>", String.valueOf(searchRemain))
+							.replaceAll("<employer_remaincvviews>", String.valueOf(cvRemain) )
+							.replaceAll("<employer_type>","search");
+					
+					status = emailutil.mailSendHtml(adminModel.getCompanyEmailId(), subject, body);
+					
 					
 				}
 				if(Integer.parseInt(adminModel.getPlanClicks().trim().toString()) == creditcv)
 				{
+					String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='plancredit.mail.subject'";
+					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+					String subject = sqlquery.get(0).get("VALUE").toString();
+					String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='plancredit.mail.body'";
+					List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+					String body = sqlquery1.get(0).get("VALUE").toString();
+					body = body.replaceAll("<employer_name>",adminModel.getName()).replaceAll("<employer_expireplan>", adminModel.getPlanValidity())
+							.replaceAll("<employer_totalpointsposting>",adminModel.getPlanJobpost().trim())
+							.replaceAll("<employer_totalsearches>", adminModel.getPlanSearch().trim())
+							.replaceAll("<employer_totalcvviews>", adminModel.getPlanClicks().trim())
+							.replaceAll("<employer_remainposting>",String.valueOf(postingRemain))
+							.replaceAll("<employer_remainsearches>", String.valueOf(searchRemain))
+							.replaceAll("<employer_remaincvviews>", String.valueOf(cvRemain) )
+							.replaceAll("<employer_type>","CV Views");
 					
+					status = emailutil.mailSendHtml(adminModel.getCompanyEmailId(), subject, body);
 				}
 				if(Integer.parseInt(adminModel.getPlanJobpost().trim().toString()) == creditpost)
 				{
+					String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='plancredit.mail.subject'";
+					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+					String subject = sqlquery.get(0).get("VALUE").toString();
+					String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='plancredit.mail.body'";
+					List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+					String body = sqlquery1.get(0).get("VALUE").toString();
+					body = body.replaceAll("<employer_name>",adminModel.getName()).replaceAll("<employer_expireplan>", adminModel.getPlanValidity())
+							.replaceAll("<employer_totalpointsposting>",adminModel.getPlanJobpost().trim())
+							.replaceAll("<employer_totalsearches>", adminModel.getPlanSearch().trim())
+							.replaceAll("<employer_totalcvviews>", adminModel.getPlanClicks().trim())
+							.replaceAll("<employer_remainposting>",String.valueOf(postingRemain))
+							.replaceAll("<employer_remainsearches>", String.valueOf(searchRemain))
+							.replaceAll("<employer_remaincvviews>", String.valueOf(cvRemain) )
+							.replaceAll("<employer_type>","Postings");
 					
+					status = emailutil.mailSendHtml(adminModel.getCompanyEmailId(), subject, body);
 				}
 			}
-			
+			jobhistory.put("endtime", formattedDate);
+			jobList.add(jobhistory);
+			values.put("jobs", jobList);
+			schedulerhistory(values);
 			
 		} catch (Exception e) {
 			// TODO: handle exception
@@ -312,17 +387,29 @@ public class Schedulerserviceimpl {
 	}
 	
 	
-//	@Scheduled(cron = "0 * * * * *")  
+	@Scheduled(cron = "0 0 11 * * *")  
 	public void schedulerPlanGoingToExpire()
 	{
 		List<AdminModel> plandetails = new ArrayList<>();
+		String status="1111";
+		HashMap<String, List<HashMap<String, String>>> values = new HashMap<>();
+		List<HashMap<String, String>> jobList = new ArrayList<>();
+		HashMap<String, String> jobhistory = new HashMap<>();
+		DateTimeFormatter formatter1 = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+		String formattedDate = LocalDateTime.now().format(formatter1);
+		
+		jobhistory.put("starttime", formattedDate);
+		jobhistory.put("job_name", "schedulerPlanGoingToExpire");
 		try {
 			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
 			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data","{}").addValue("flag","plandetails");
 			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_ADMIN_INUP").execute(in);
+			jobhistory.put("job_group", "procedure name : HFJ_ADMIN_INUP and flag=plandetails");
 			log.info(out);
 			log.info(out.get("sp_status"));
 			log.info(out.get("message"));
+			jobhistory.put("status", out.get("sp_status").toString());
+			jobhistory.put("error_message",Optional.ofNullable(out.get("message")).map(Object::toString).orElse(""));
 			if((Integer) out.get("sp_status") == 0) {
 				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
 				for (Map<String, Object> map : resultSet) {
@@ -330,26 +417,65 @@ public class Schedulerserviceimpl {
 					admin.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
 					admin.setCompanyId(Optional.ofNullable(map.get("companyId")).map(Object::toString).orElse(""));
 					admin.setPlanValidity(Optional.ofNullable(map.get("validity")).map(Object::toString).orElse(""));
+					admin.setPlanName(Optional.ofNullable(map.get("NAME")).map(Object::toString).orElse(""));
+					admin.setCompanyEmailId(Optional.ofNullable(map.get("companyEmailId")).map(Object::toString).orElse(""));
+					admin.setName(Optional.ofNullable(map.get("fullName")).map(Object::toString).orElse(""));
 					plandetails.add(admin);
 				}
 			}
 			for (AdminModel adminModel : plandetails) {
-				LocalDate givendate = LocalDate.parse(adminModel.getPlanValidity());
+				DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+		        LocalDate givendate = LocalDate.parse(adminModel.getPlanValidity(), formatter);
 				LocalDate today = LocalDate.now();
 				
-				long daysDiff = ChronoUnit.DAYS.between(today, givendate);
+				long daysDiff = ChronoUnit.DAYS.between(givendate, today);
 				if(daysDiff == 3)
 				{
+					String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='planrenewal.mail.subject'";
+					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+					String subject = sqlquery.get(0).get("VALUE").toString();
+					String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='planrenewal.mail.body'";
+					List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+					String body = sqlquery1.get(0).get("VALUE").toString();
+					body = body.replaceAll("<employer_name>", adminModel.getName())
+							.replaceAll("<employer_plantype>", adminModel.getPlanName())
+							.replaceAll("<employer_validity>", adminModel.getPlanValidity());
+					
+					status = emailutil.mailSendHtml(adminModel.getCompanyEmailId(), subject, body);
 					
 				}else if(daysDiff == 15)
 				{
+					String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='planrenewal.mail.subject'";
+					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+					String subject = sqlquery.get(0).get("VALUE").toString();
+					String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='planrenewal.mail.body'";
+					List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+					String body = sqlquery1.get(0).get("VALUE").toString();
+					body = body.replaceAll("<employer_name>", adminModel.getName())
+							.replaceAll("<employer_plantype>", adminModel.getPlanName())
+							.replaceAll("<employer_validity>", adminModel.getPlanValidity());
+					
+					status = emailutil.mailSendHtml(adminModel.getCompanyEmailId(), subject, body);
 					
 				}else if(daysDiff == 30)
 				{
+					String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='planrenewal.mail.subject'";
+					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+					String subject = sqlquery.get(0).get("VALUE").toString();
+					String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='planrenewal.mail.body'";
+					List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+					String body = sqlquery1.get(0).get("VALUE").toString();
+					body = body.replaceAll("<employer_name>", adminModel.getName())
+							.replaceAll("<employer_plantype>", adminModel.getPlanName())
+							.replaceAll("<employer_validity>", adminModel.getPlanValidity());
 					
+					status = emailutil.mailSendHtml(adminModel.getCompanyEmailId(), subject, body);
 				}
 			}
-			
+			jobhistory.put("endtime", formattedDate);
+			jobList.add(jobhistory);
+			values.put("jobs", jobList);
+			schedulerhistory(values);
 		} catch (Exception e) {
 			// TODO: handle exception
 			e.printStackTrace();
@@ -357,17 +483,29 @@ public class Schedulerserviceimpl {
 		}
 	}
 	
-//	@Scheduled(cron = "0 * * * * *")  
+	@Scheduled(cron = "0 0 12 * * *")  
 	public void schedulerPlanIsExpireRenewalIt()
 	{
 		List<AdminModel> plandetails = new ArrayList<>();
+		String status="1111";
+		HashMap<String, List<HashMap<String, String>>> values = new HashMap<>();
+		List<HashMap<String, String>> jobList = new ArrayList<>();
+		HashMap<String, String> jobhistory = new HashMap<>();
+		DateTimeFormatter formatter1 = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+		String formattedDate = LocalDateTime.now().format(formatter1);
+		
+		jobhistory.put("starttime", formattedDate);
+		jobhistory.put("job_name", "schedulerPlanGoingToExpire");
 		try {
 			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
 			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data","{}").addValue("flag","planexpiredetails");
 			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_ADMIN_INUP").execute(in);
+			jobhistory.put("job_group", "procedure name : HFJ_ADMIN_INUP and flag=planexpiredetails");
 			log.info(out);
 			log.info(out.get("sp_status"));
 			log.info(out.get("message"));
+			jobhistory.put("status",Optional.ofNullable(out.get("sp_status")).map(Object::toString).orElse(""));
+			jobhistory.put("error_message", Optional.ofNullable(out.get("message")).map(Object::toString).orElse(""));
 			if((Integer) out.get("sp_status") == 0) {
 				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
 				for (Map<String, Object> map : resultSet) {
@@ -375,18 +513,28 @@ public class Schedulerserviceimpl {
 					admin.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
 					admin.setCompanyId(Optional.ofNullable(map.get("companyId")).map(Object::toString).orElse(""));
 					admin.setPlanValidity(Optional.ofNullable(map.get("validity")).map(Object::toString).orElse(""));
+					admin.setName(Optional.ofNullable(map.get("fullName")).map(Object::toString).orElse(""));
+					admin.setCompanyEmailId(Optional.ofNullable(map.get("companyEmailId")).map(Object::toString).orElse(""));
 					plandetails.add(admin);
 				}
 			}
 			for (AdminModel adminModel : plandetails) {
-				LocalDate givendate = LocalDate.parse(adminModel.getPlanValidity());
-				LocalDate today = LocalDate.now();
 				
-				if(givendate.isBefore(today))
-				{
-					
-				}
+				String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='planexpire.mail.subject'";
+				List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+				String subject = sqlquery.get(0).get("VALUE").toString();
+				String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='planexpire.mail.body'";
+				List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+				String body = sqlquery1.get(0).get("VALUE").toString();
+				body = body.replaceAll("<employer_name>", adminModel.getName());
+				
+				status = emailutil.mailSendHtml(adminModel.getCompanyEmailId(), subject, body);
+				
 			}
+			jobhistory.put("endtime", formattedDate);
+			jobList.add(jobhistory);
+			values.put("jobs", jobList);
+			schedulerhistory(values);
 			
 		} catch (Exception e) {
 			// TODO: handle exception

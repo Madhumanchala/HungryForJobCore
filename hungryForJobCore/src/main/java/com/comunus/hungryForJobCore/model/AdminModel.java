@@ -40,4 +40,5 @@ public class AdminModel {
 	private String countPosting;
 	private String planValidity;
 	private String planCv;
+	private String planAmount;
 }

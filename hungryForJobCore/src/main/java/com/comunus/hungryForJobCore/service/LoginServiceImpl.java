@@ -83,7 +83,15 @@ public class LoginServiceImpl  implements LoginService{
 					//send otp email
 					Random rand = new Random();
 					int randomNo = rand.nextInt(10000);
-					String status =emailUtil.mailSend(signUp.getEmailInput(),"OTP", "Your otp is "+randomNo);
+					String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.subject'";
+					List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+					String subject = sqlquery.get(0).get("VALUE").toString();
+					String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.body'";
+					List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+					String body = sqlquery1.get(0).get("VALUE").toString();
+					body = body.replaceAll("<candidate_otp>",String.valueOf(randomNo));
+					
+					String status =emailUtil.mailSendHtml(signUp.getEmailInput(),subject,body);
 					if(status.equals("0000"))
 					{
 						//store otp in database and update all other otps to old one
@@ -120,17 +128,25 @@ public class LoginServiceImpl  implements LoginService{
 				if(emailExists == false)
 				{
 					String sql1 = "SELECT userid FROM hfj_candidate_company_master WHERE companyEmailId = ?";
-					List<Integer> ids1 = jdbcTemplate.queryForList(sql1, Integer.class, signUp.getEmailInput());
-					int count1=ids1.size();
+					ids = jdbcTemplate.queryForList(sql1, Integer.class, signUp.getEmailInput());
+					int count1=ids.size();
 					emailExists = count1 > 0;
 					if(emailExists)
 					{
-						id=ids1.get(0);
+						id=ids.get(0);
 					}
 				}
 				Random rand = new Random();
 				int randomNo = rand.nextInt(10000);
-				String status =emailUtil.mailSend(signUp.getEmailInput(),"OTP", "Your otp is "+randomNo);
+				String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.subject'";
+				List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+				String subject = sqlquery.get(0).get("VALUE").toString();
+				String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.body'";
+				List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+				String body = sqlquery1.get(0).get("VALUE").toString();
+				body = body.replaceAll("<candidate_otp>",String.valueOf(randomNo));
+				
+				String status =emailUtil.mailSendHtml(signUp.getEmailInput(),subject,body);
 				if(status.equals("0000"))
 				{
 					if(emailExists)

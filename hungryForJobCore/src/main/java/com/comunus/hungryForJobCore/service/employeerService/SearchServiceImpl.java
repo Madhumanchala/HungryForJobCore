@@ -436,13 +436,20 @@ public class SearchServiceImpl implements SearchService {
 							
 						}else
 						{
-							String inputDate = search.getCreatedDate().split("T")[0];
-							DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-						    DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
-						    
-						    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
-					        String formattedDate = date.format(outputFormatter);
-					        search.setLastActive(formattedDate);
+							if(search.getCreatedDate()!=null)
+							{
+								String inputDate = search.getCreatedDate().split("T")[0];
+								DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+							    DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy");
+							    
+							    LocalDate date = LocalDate.parse(inputDate, inputFormatter);
+						        String formattedDate = date.format(outputFormatter);
+						        search.setLastActive(formattedDate);
+							}else
+							{
+								search.setLastActive("");
+							}
+							
 						}
 						searchData.add(search);
 					}

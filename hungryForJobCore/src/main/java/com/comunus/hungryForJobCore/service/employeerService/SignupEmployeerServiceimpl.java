@@ -92,7 +92,14 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 				value=rows1.size();
 			}
 			if (value == 0) {
-				String status = mail.mailSend(employerSignup.getCompanyEmailId(), "OTP", "Your otp is " + randomNo);
+				String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.subject'";
+				List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+				String subject = sqlquery.get(0).get("VALUE").toString();
+				String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.body'";
+				List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+				String body = sqlquery1.get(0).get("VALUE").toString();
+				body = body.replaceAll("<candidate_otp>",String.valueOf(randomNo));
+				String status = mail.mailSendHtml(employerSignup.getCompanyEmailId(),subject,body);
 				if (status.equals("0000")) {
 					log.info("mail is sent to user");
 
