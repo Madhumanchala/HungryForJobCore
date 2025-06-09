@@ -1,8 +1,12 @@
 package com.comunus.hungryForJobCore.util;
 
+import java.util.List;
+
+import javax.activation.DataSource;
 import javax.mail.Message;
 import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMessage;
+import javax.mail.util.ByteArrayDataSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -90,6 +94,38 @@ public class EmailUtil {
 	        helper.setTo(toMail);
 	        helper.setSubject(mailSubject);
 	        helper.setText(mailBody, true); 
+				try {
+					mailSender.send(message);
+					status="0000";
+				} catch (Exception e) {
+					e.printStackTrace();
+					status="1111";
+				}
+		} catch (Exception mex) {
+			mex.printStackTrace();
+			log.info("Exception in occured === "+mex.getMessage());
+			status="1111";
+		}
+		return status;
+	}
+	
+	public String mailSendHtmlAttachment(String toMail, String mailSubject, String mailBody,byte[] pdfResume,String filename,String filetype, List<String> interviewerEmail) {
+		String status="1111";
+		try {
+			
+			MimeMessage message = mailSender.createMimeMessage();
+	        MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+	        
+	        helper.setFrom(mailSenderImpl.getUsername());
+	        helper.setTo(toMail);
+	        helper.setSubject(mailSubject);
+	        helper.setText(mailBody, true);
+	        for (String string : interviewerEmail) {
+	        	helper.addCc(string);
+			}
+	       DataSource dataSource = new ByteArrayDataSource(pdfResume, filetype);
+	       helper.addAttachment(filename, dataSource);
+	       
 				try {
 					mailSender.send(message);
 					status="0000";

@@ -3,6 +3,7 @@ package com.comunus.hungryForJobCore.model;
 import java.util.List;
 
 import com.comunus.hungryForJobCore.employeer.Model.FolderDetails;
+import com.comunus.hungryForJobCore.employeer.Model.JobPosting;
 import com.comunus.hungryForJobCore.employeer.Model.Menu;
 import com.comunus.hungryForJobCore.employeer.Model.SearchReq;
 
@@ -58,5 +59,26 @@ public class ResponseModel {
 	private List<Dashboard> plandetails;
 	private List<Dashboard> jobdetails;
 	private Dashboard countJobDetails;
+	private List<JobPosting> listJobPostDetails;
+	private JobPosting editJobpostingDetails;
+	
+	
+	
+	private JobPosting jobPostDetailsView;
+	private List<JobPosting> jobTittleList;
+	private List<JobPosting> masterCard;
+	private List<JobPosting> candidateDetails;
+	private List<JobPosting> interviewMode;
+	private List<Dashboard> cardDetails;
+	
+	
+	private List<JobPosting> cities;
+	private List<JobPosting> masterStatus;
+	private List<DropDown> jobPostStatus;
+	
+	private List<JobPosting> techName;
+	private List<JobPosting> educName;
+	
+	
 	
 }

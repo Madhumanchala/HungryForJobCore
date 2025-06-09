@@ -1,15 +1,19 @@
 package com.comunus.hungryForJobCore.service.employeerService;
 
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
+import org.apache.commons.codec.binary.Base64;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,16 +22,6 @@ import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-//import com.comunus.hungryForJobsCore.employeer.Model.JobPosting;
-//import com.comunus.hungryForJobsCore.employeer.Model.SearchReq;
-//import com.comunus.hungryForJobsCore.exception.CustomException;
-//import com.comunus.hungryForJobsCore.model.APIErrorModel;
-//import com.comunus.hungryForJobsCore.model.DropDown;
-//import com.comunus.hungryForJobsCore.model.JobPlan;
-//import com.comunus.hungryForJobsCore.model.ResponseModel;
-//import com.comunus.hungryForJobsCore.model.ServiceResponseWrapperModel;
-//import com.comunus.hungryForJobsCore.service.SignUpServiceImpl;
-
 import com.comunus.hungryForJobCore.employeer.Model.JobPosting;
 import com.comunus.hungryForJobCore.employeer.Model.SearchReq;
 import com.comunus.hungryForJobCore.exception.CustomException;
@@ -40,7 +34,6 @@ import com.comunus.hungryForJobCore.model.ServiceResponseWrapperModel;
 import com.comunus.hungryForJobCore.model.SignUp;
 import com.comunus.hungryForJobCore.service.SignUpServiceImpl;
 import com.comunus.hungryForJobCore.util.EmailUtil;
-import com.mysql.cj.x.protobuf.MysqlxCrud.Collection;
 
 import lombok.extern.log4j.Log4j2;
 
@@ -58,6 +51,68 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 	@Autowired
 	EmailUtil emailUtil;
 	
+	
+	public static String formatToIndianUnits(double amount) {
+//      if (amount >= 1000000000000.0) {
+//          return String.format("%.2f lakh crore", amount / 1000000000000.0);
+//      } 
+		if (amount >= 10000000.0) {
+          return String.format("%.0f Cr", amount / 10000000);
+      } else if (amount >= 100000.0) {
+          return String.format("%.0f LPA", amount / 100000);
+       
+      }else if (amount >= 10000.0) {
+          return String.format("%.0f K", amount / 100000); // Converts ten thousand to fraction of LPA
+      }  
+      else if (amount >= 1000.0) {
+          return String.format("%.0f  K", amount / 1000);
+      } else {
+          return String.format("%.0f", amount);
+      }
+  }
+	
+	public static String DoubleformatToIndianUnits(double amount) {
+//      if (amount >= 1000000000000.0) {
+//          return String.format("%.2f lakh crore", amount / 1000000000000.0);
+//      } 
+		if (amount >= 10000000.0) {
+          return String.format("%.0f Cr", amount / 10000000);
+      } else if (amount >= 100000.0) {
+          return String.format("%.2f LPA", amount / 100000);
+       
+      }else if (amount >= 10000.0) {
+          return String.format("%.0f K", amount / 100000); // Converts ten thousand to fraction of LPA
+      }  
+      else if (amount >= 1000.0) {
+          return String.format("%.0f  K", amount / 1000);
+      } else {
+          return String.format("%.0f", amount);
+      }
+  }
+	
+	public static int calculateProgressWidth(String startDateStr, String endDateStr) {
+        try {
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d MMM yy");
+            LocalDate startDate = LocalDate.parse(startDateStr, formatter);
+            LocalDate endDate = LocalDate.parse(endDateStr, formatter);
+            LocalDate today = LocalDate.now();
+
+            long totalDays = ChronoUnit.DAYS.between(startDate, endDate);
+            long elapsedDays = ChronoUnit.DAYS.between(startDate, today);
+
+            if (elapsedDays < 0) elapsedDays = 0; // Not started yet
+            if (elapsedDays > totalDays) elapsedDays = totalDays; // Completed
+
+            double progress = ((double) elapsedDays / totalDays) * 100;
+
+            return (int) progress; // width as int percentage
+        } catch (Exception e) {
+            e.printStackTrace();
+            return 0; // fallback to 0 width if error
+        }
+    }
+
+	
 	// reused mathod by mahendra ****************** start ***************
 	public List<DropDown> fetchDetailsjob(String procName,String type)
 	{
@@ -72,8 +127,8 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
 				for (Map<String, Object> map : resultSet) {
 					DropDown dropdown = new DropDown();
-					dropdown.setId((Integer) map.get("id"));
-					dropdown.setName(map.get("name").toString());
+					dropdown.setId(Optional.ofNullable(map.get("id")).map(Object::toString).map(Integer::valueOf).orElse(0));
+					dropdown.setName(Optional.ofNullable(map.get("name")).map(Object::toString).orElse(""));
 					fetchData.add(dropdown);
 				}
 			}
@@ -161,6 +216,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 //			resp.setJobPostingRole(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAR"));  // fAD fetch all role
 			resp.setJobPostingEducationQualification(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAE")); // fAD fetch all Education
 			resp.setInternPerksAndBenefits(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAPB")); // fAD fetch all Perks Benefits
+			resp.setJobPostStatus(fetchDetailsjob("HFJ_FOLDER_GET_DETAILS","masterstatusjob")); 
 			response.setErrors(new APIErrorModel("0000","Successfully Fetched Data"));
 			response.setData(resp);
 			
@@ -975,7 +1031,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 
 			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_SEARCH_INUP").execute(in);
 			
-			List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-2");
+			List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-1");
 			log.info(out);
 			log.info(out.get("sp_status"));
 			log.info(out.get("message"));
@@ -1002,6 +1058,696 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService{
 		return response;
 	}
 
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> managejobpost(JobPosting jobpost) {
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		List<JobPosting> jobposting = new ArrayList<>();
+		List<JobPosting> statusName = new ArrayList<>();
+		List<JobPosting> mastercities = new ArrayList<>();
+		try {
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobpost)).addValue("flag", "managejobpost");
+
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_JOB_POSTING_DETAILS").execute(in);
+			
+			List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-1");
+			List<Map<String, Object>> d1 = (List<Map<String, Object>>) out.get("#result-set-2");
+			List<Map<String, Object>> d2 = (List<Map<String, Object>>) out.get("#result-set-3");
+
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			if((Integer) out.get("sp_status") == 0)
+			{
+				for (Map<String, Object> map : d) {
+					JobPosting jobpostedDetails = new JobPosting();
+					jobpostedDetails.setId(Optional.ofNullable(map.get("ID")).map(Object::toString).orElse(""));
+					jobpostedDetails.setCompanyId(Optional.ofNullable(map.get("company_id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setUserId(Optional.ofNullable(map.get("user_id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobType(Optional.ofNullable(map.get("job_type")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobTittle(Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse(""));
+					jobpostedDetails.setMinExp(Optional.ofNullable(map.get("min_exp")).map(Object::toString).orElse(""));
+					jobpostedDetails.setMaxExp(Optional.ofNullable(map.get("max_exp")).map(Object::toString).orElse(""));
+					jobpostedDetails.setSalaryFigureMin(
+						    Optional.ofNullable(map.get("min_salary"))
+						            .map(val -> Double.valueOf(val.toString())) 
+						            .map(JobPostingEmployerServiceImpl::formatToIndianUnits) 
+						            .map(Object::toString) 
+						            .map(str -> str.replaceAll("(?i)\\s*LPA", "")) 
+						            .orElse("") 
+						);
+					jobpostedDetails.setSalaryFigureMax(
+						    Optional.ofNullable(map.get("max_salary"))
+						            .map(val -> Double.valueOf(val.toString())) 
+						            .map(JobPostingEmployerServiceImpl::formatToIndianUnits) 
+						            .map(Object::toString) 
+						            .orElse("") 
+						);
+//					jobpostedDetails.setSalaryFigureMin(Optional.ofNullable(map.get("min_salary")).map(Object::toString).orElse(""));
+//					jobpostedDetails.setSalaryFigureMax(Optional.ofNullable(map.get("max_salary")).map(Object::toString).orElse(""));
+					jobpostedDetails.setStartDate(
+						    Optional.ofNullable(map.get("created_date"))
+						        .map(Object::toString)
+						        .map(str -> {
+						            try {
+						                // Match input format like "2025-02-14T15:30:32"
+						                DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
+						                DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yy");
+
+						                return LocalDateTime.parse(str, inputFormatter).format(outputFormatter); // "07 March 25"
+						            } catch (Exception e) {
+						                return "";
+						            }
+						        })
+						        .orElse("")
+						);
+					
+					jobpostedDetails.setEndDate(
+						    Optional.ofNullable(map.get("posting_end_date"))
+						        .map(Object::toString)
+						        .map(str -> {
+						            try {
+						                DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+						                DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMM yy");
+						                return LocalDate.parse(str, inputFormatter).format(outputFormatter);
+						            } catch (Exception e) {
+						                return "";
+						            }
+						        })
+						        .orElse("")
+						);
+
+				
+//					jobpostedDetails.setEndDate(Optional.ofNullable(map.get("posting_end_date")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobloc(Optional.ofNullable(map.get("location")).map(Object::toString).orElse(""));
+					if(!jobpostedDetails.getStartDate().isEmpty() && !jobpostedDetails.getEndDate().isEmpty())
+					{
+						jobpostedDetails.setStatusBar(Optional.ofNullable(calculateProgressWidth(jobpostedDetails.getStartDate(),jobpostedDetails.getEndDate())).map(Object::toString).orElse("0"));
+					}
+					jobpostedDetails.setStatus(
+						    Optional.ofNullable(map.get("status"))
+						            .map(Object::toString)
+						            .map(s -> {
+						                switch (s) {
+						                    case "1": return "opening";
+						                    case "2": return "closed";
+						                    case "3": return "draft";
+						                    default: return "unknown";
+						                }
+						            })
+						            .orElse("")
+						);
+					jobpostedDetails.setCandidateApplied(Optional.ofNullable(map.get("candidateapplied")).map(Object::toString).orElse("0"));
+					jobpostedDetails.setCandidateInterview(Optional.ofNullable(map.get("candidateinterview")).map(Object::toString).orElse("0"));
+					jobpostedDetails.setCreatedBy(Optional.ofNullable(map.get("user_name")).map(Object::toString).orElse(""));
+					jobposting.add(jobpostedDetails);
+				}
+				for (Map<String, Object> map : d1) {
+					JobPosting jobdetails = new JobPosting();
+					jobdetails.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+					jobdetails.setName(Optional.ofNullable(map.get("name")).map(Object::toString).orElse(""));
+					statusName.add(jobdetails);
+				}
+				for (Map<String, Object> map : d2) {
+					JobPosting jobdetails = new JobPosting();
+					jobdetails.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+					jobdetails.setName(Optional.ofNullable(map.get("name")).map(Object::toString).orElse(""));
+					mastercities.add(jobdetails);
+				}
+				response.setErrors(new APIErrorModel("0000", "Sucessfully fetched "));
+			}else
+			{
+				response.setErrors(new APIErrorModel("1111", "failed to fetched "));
+			}
+			resp.setListJobPostDetails(jobposting);
+			resp.setMasterStatus(statusName);
+			resp.setCities(mastercities);
+			response.setData(resp);
+		} catch (Exception e) {
+			// TODO: handle exception
+			response.setErrors(new APIErrorModel("1111", "failed to fetch "));
+			e.printStackTrace();
+			log.info("====managejobpost ===="+e.getMessage());
+		}
+		return response;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> editjobpost(JobPosting jobpost) {
+
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		JobPosting jobpostedDetails = new JobPosting();
+		log.info("service called of jobPost");
+		try {
+			
+			resp.setJobPostingSkills(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAS")); // fAS fetch all skills
+			resp.setJobPostingIndustry(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAJC")); // fAS fetch all job categories
+			resp.setJobPostingDepartment(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAD")); // fAD fetch all Departments
+			resp.setJobPostingLocation(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAL"));  // fAD fetch all Locations
+			resp.setJobPostingEducationQualification(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAE")); // fAD fetch all Education
+			resp.setInternPerksAndBenefits(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS","FAPB")); // fAD fetch all Perks Benefits
+			resp.setJobPostStatus(fetchDetailsjob("HFJ_FOLDER_GET_DETAILS","masterstatusjob")); 
+
+			
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobpost)).addValue("flag", "fetcheditjobdetails");
+
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_JOB_POSTING_DETAILS").execute(in);
+			
+			List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-1");
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			if((Integer) out.get("sp_status") == 0)
+			{
+				for (Map<String, Object> map : d) {
+					
+					jobpostedDetails.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobType(Optional.ofNullable(map.get("job_type")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobTittle(Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse(""));
+					jobpostedDetails.setEmploymentType(Optional.ofNullable(map.get("employment_type")).map(Object::toString).orElse(""));
+					jobpostedDetails.setWorkMode(Optional.ofNullable(map.get("work_mode")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobPostkeySkills(Optional.ofNullable(map.get("skills")).map(Object::toString).orElse(""));
+					jobpostedDetails.setMinExp(Optional.ofNullable(map.get("min_exp")).map(Object::toString).orElse(""));
+					jobpostedDetails.setMaxExp(Optional.ofNullable(map.get("max_exp")).map(Object::toString).orElse(""));
+					jobpostedDetails.setSalaryType(Optional.ofNullable(map.get("salary_type")).map(Object::toString).orElse(""));
+					jobpostedDetails.setSalaryFigureMin(Optional.ofNullable(map.get("min_salary")).map(Object::toString).orElse(""));
+					jobpostedDetails.setSalaryFigureMax(Optional.ofNullable(map.get("max_salary")).map(Object::toString).orElse(""));
+					jobpostedDetails.setHideSalaryDetails(Optional.ofNullable(map.get("hide_salary_details")).map(Object::toString).map(Integer::valueOf).orElse(0));
+					jobpostedDetails.setJobloc(Optional.ofNullable(map.get("location")).map(Object::toString).orElse(""));
+					jobpostedDetails.setInternReadyToReLocate(Optional.ofNullable(map.get("ready_to_locate")).map(Object::toString).orElse(""));
+					jobpostedDetails.setCompanyIndustry(Optional.ofNullable(map.get("company_industry_type_id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setDepartmentId(Optional.ofNullable(map.get("department_id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setRoleName(Optional.ofNullable(map.get("role")).map(Object::toString).orElse(""));
+					jobpostedDetails.setReference(Optional.ofNullable(map.get("reference_code")).map(Object::toString).orElse(""));
+					jobpostedDetails.setNoOfVacancy(Optional.ofNullable(map.get("no_of_vacancy")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobPostEducation(Optional.ofNullable(map.get("education_id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobDescription(Optional.ofNullable(map.get("job_description")).map(Object::toString).orElse(""));
+					jobpostedDetails.setWalkInDrive(Optional.ofNullable(map.get("walk_in_drive")).map(Object::toString).map(Integer::valueOf).orElse(0));
+					jobpostedDetails.setCompanyName(Optional.ofNullable(map.get("company_name")).map(Object::toString).orElse(""));
+					jobpostedDetails.setAboutCompany(Optional.ofNullable(map.get("about_company")).map(Object::toString).orElse(""));
+					jobpostedDetails.setTelephoneNumber(Optional.ofNullable(map.get("telephone_number")).map(Object::toString).orElse(""));
+					jobpostedDetails.setEmailId(Optional.ofNullable(map.get("email_id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setStatus(Optional.ofNullable(map.get("status")).map(Object::toString).orElse(""));
 	
+				}
+				response.setErrors(new APIErrorModel("0000", "Sucessfully fetched "));
+			}else
+			{
+				response.setErrors(new APIErrorModel("1111", "failed to fetched "));
+			}
+			
+			resp.setEditJobpostingDetails(jobpostedDetails);
+			response.setErrors(new APIErrorModel("0000","Successfully Fetched Data"));
+			response.setData(resp);
+			
+		} catch (Exception e) {
+			e.printStackTrace();
+			response.setErrors(new APIErrorModel("1111","Error occured in service in saveJobPost"));
+			log.info("Error is occured"+e.getMessage());
+			// TODO: handle exception
+		}
+		return response;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> updatejobost(JobPosting jobPost) {
+
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		log.info("service called of updatejobpost"+jobPost);
+		String userId=jobPost.getUserId();
+		String CompanyId=jobPost.getCompanyId();
+		try {
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobPost)).addValue("flag", "updatejobpost");
+
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_JOB_POSTING_DETAILS").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+
+			if ((Integer) out.get("sp_status") == 0) {
+								
+				response.setErrors(new APIErrorModel("0000", "Saved Sucessfully"));
+			} else {
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+				throw new CustomException("Please Try again later!!");
+			}
+			
+		} catch (Exception e) {
+			e.printStackTrace();
+			response.setErrors(new APIErrorModel("1111","Error occured in service in saveJobPost"));
+			log.info("Error is occured"+e.getMessage());
+			// TODO: handle exception
+		}
+		return response;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> managejobpostview(JobPosting jobpost) {
+
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		JobPosting jobpostedDetails = new JobPosting();
+		List<JobPosting> cardname = new ArrayList<>();
+		List<JobPosting> jobtittle = new ArrayList<>();
+		List<JobPosting> candidateDetails = new ArrayList<>(); 
+		List<JobPosting> interviewModeDetails = new ArrayList<>(); 
+		try {
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobpost)).addValue("flag", "managejobpostviewByid");
+
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_JOB_POSTING_DETAILS").execute(in);
+			
+			List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-1");
+			List<Map<String, Object>> d1 = (List<Map<String, Object>>) out.get("#result-set-2");
+			List<Map<String, Object>> d2 = (List<Map<String, Object>>) out.get("#result-set-3");
+			List<Map<String, Object>> d3 = (List<Map<String, Object>>) out.get("#result-set-4");
+			List<Map<String, Object>> d4 = (List<Map<String, Object>>) out.get("#result-set-5");
+			List<Map<String, Object>> d5 = (List<Map<String, Object>>) out.get("#result-set-6");
+			int Applied=0;
+			int screening =0;
+			int scheduledInterview = 0;
+			int status = 0;
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			if((Integer) out.get("sp_status") == 0)
+			{
+				for (Map<String, Object> map : d) {
+					
+					jobpostedDetails.setId(Optional.ofNullable(map.get("ID")).map(Object::toString).orElse(""));
+					jobpostedDetails.setCompanyId(Optional.ofNullable(map.get("company_id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setUserId(Optional.ofNullable(map.get("user_id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobType(Optional.ofNullable(map.get("job_type")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobTittle(Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse(""));
+					jobpostedDetails.setMinExp(Optional.ofNullable(map.get("min_exp")).map(Object::toString).orElse(""));
+					jobpostedDetails.setMaxExp(Optional.ofNullable(map.get("max_exp")).map(Object::toString).orElse(""));
+//					jobpostedDetails.setSalaryFigureMin(Optional.ofNullable(map.get("min_salary")).map(Object::toString).orElse(""));
+					
+					jobpostedDetails.setSalaryFigureMin(
+						    Optional.ofNullable(map.get("min_salary"))
+						            .map(val -> Double.valueOf(val.toString())) 
+						            .map(JobPostingEmployerServiceImpl::DoubleformatToIndianUnits) 
+						            .map(Object::toString) 
+						            .map(str -> str.replaceAll("(?i)\\s*LPA", "")) 
+						            .orElse("") 
+						);
+					
+					
+//					jobpostedDetails.setSalaryFigureMax(Optional.ofNullable(map.get("max_salary")).map(Object::toString).orElse(""));
+					
+					jobpostedDetails.setSalaryFigureMax(
+						    Optional.ofNullable(map.get("max_salary"))
+						            .map(val -> Double.valueOf(val.toString())) 
+						            .map(JobPostingEmployerServiceImpl::DoubleformatToIndianUnits) 
+						            .map(Object::toString) 
+						            .map(str -> str.replaceAll("(?i)\\s*LPA", "")) 
+						            .orElse("") 
+						);
+					
+					jobpostedDetails.setStartDate(Optional.ofNullable(map.get("created_date")).map(Object::toString).orElse(""));
+					jobpostedDetails.setEndDate(Optional.ofNullable(map.get("posting_end_date")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobloc(Optional.ofNullable(map.get("location")).map(Object::toString).orElse(""));
+					jobpostedDetails.setCandidateApplied(Optional.ofNullable(map.get("candidate_applied")).map(Object::toString).orElse("0"));
+					jobpostedDetails.setCreatedBy(Optional.ofNullable(map.get("user_name")).map(Object::toString).orElse(""));
+					jobpostedDetails.setType(Optional.ofNullable(map.get("value")).map(Object::toString).orElse("value"));
+					
+				}
+				
+				for (Map<String, Object> map : d2) {
+					
+					JobPosting cardstatus = new JobPosting();
+					cardstatus.setName(Optional.ofNullable(map.get("name")).map(Object::toString).orElse(""));
+					cardstatus.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+					cardname.add(cardstatus);
+					
+				}
+				
+				for (Map<String, Object> map : d1) {
+					
+					JobPosting jobtitle = new JobPosting();
+					jobtitle.setName(Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse(""));
+					jobtitle.setId(Optional.ofNullable(map.get("ID")).map(Object::toString).orElse(""));
+					jobtittle.add(jobtitle);
+				}
+				
+				for (Map<String, Object> map : d4) {
+					JobPosting candidates = new JobPosting();
+					candidates.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+					candidates.setJobId(Optional.ofNullable(map.get("job_id")).map(Object::toString).orElse(""));;
+					candidates.setCandidateId(Optional.ofNullable(map.get("candidate_id")).map(Object::toString).orElse(""));
+					candidates.setCandidateStatus(Optional.ofNullable(map.get("candidate_status")).map(Object::toString).orElse(""));
+					candidates.setCandidateName(Optional.ofNullable(map.get("candidate_name")).map(Object::toString).orElse(""));
+					candidates.setCandidateEmail(Optional.ofNullable(map.get("candidate_email")).map(Object::toString).orElse(""));
+					candidates.setCandidateTotalExp(Optional.ofNullable(map.get("total_experience")).map(Object::toString).orElse(""));
+					
+//					candidates.setCandidateCurrentCtc(Optional.ofNullable(map.get("current_ctc")).map(Object::toString).orElse(""));
+//					candidates.setCandidateExpectedCtc(Optional.ofNullable(map.get("expected_ctc")).map(Object::toString).orElse(""));
+					
+					candidates.setCandidateCurrentCtc(
+						    Optional.ofNullable(map.get("current_ctc"))
+						            .map(val -> Double.valueOf(val.toString())) 
+						            .map(JobPostingEmployerServiceImpl::formatToIndianUnits) 
+						            .map(Object::toString) 
+						            .map(str -> str.replaceAll("(?i)\\s*LPA", "")) 
+						            .orElse("") 
+						);
+					
+					candidates.setCandidateExpectedCtc(
+						    Optional.ofNullable(map.get("expected_ctc"))
+						            .map(val -> Double.valueOf(val.toString())) 
+						            .map(JobPostingEmployerServiceImpl::formatToIndianUnits) 
+						            .map(Object::toString) 
+						            .map(str -> str.replaceAll("(?i)\\s*LPA", "")) 
+						            .orElse("") 
+						);
+					
+					if(map.get("appliedDate")!=null)
+					{
+						String cleaned = map.get("appliedDate").toString().replace("T", " ");
+						DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+				        DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("dd MMMM yyyy");
+
+				        // Parse and format
+				        LocalDateTime dateTime = LocalDateTime.parse(cleaned, inputFormatter);
+				        String formattedDate = dateTime.format(outputFormatter);
+				        candidates.setCandidateAppliedDate(formattedDate);
+					}else
+					{
+						candidates.setCandidateAppliedDate("");
+					}
+					byte[] profileImage = Optional.ofNullable(map.get("profile_image")).map(obj -> (byte[]) obj).orElse(null);
+					if(profileImage!=null)
+					{
+						byte[] base64Img=Base64.encodeBase64(profileImage);
+						String base64String = new String(base64Img,"UTF-8");
+						candidates.setCandidateProfileImage(base64String);
+					}
+					
+					candidates.setHiringStatus(Optional.ofNullable(map.get("hiring_status")).map(Object::toString).orElse(""));
+					String appliedValue = Optional.ofNullable(map.get("applied"))
+                            .map(Object::toString)
+                            .orElse("")
+                            .trim();
+					String screened = Optional.ofNullable(map.get("screeening"))
+                            .map(Object::toString)
+                            .orElse("")
+                            .trim();
+					String scheduledinterview = Optional.ofNullable(map.get("scheduledinterview"))
+                            .map(Object::toString)
+                            .orElse("")
+                            .trim();
+					String candidatestatus = Optional.ofNullable(map.get("status"))
+                            .map(Object::toString)
+                            .orElse("")
+                            .trim();
+
+					if ("1".equals(appliedValue)) {
+							Applied += 1;
+						}
+					if("1".equals(screened))
+					{
+						screening+=1;
+					}
+					if("1".equals(scheduledinterview))
+					{
+						scheduledInterview+=1;
+					}
+					if("1".equals(candidatestatus))
+					{
+						status+=1;
+					}
+					candidateDetails.add(candidates);
+				}
+				
+					for (Map<String, Object> map : d5) {
+						
+						JobPosting interviewmode = new JobPosting();
+						interviewmode.setName(Optional.ofNullable(map.get("name")).map(Object::toString).orElse(""));
+						interviewmode.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+						interviewModeDetails.add(interviewmode);
+					}
+				
+				jobpostedDetails.setCountApplied(String.valueOf(Applied));
+				jobpostedDetails.setCountScreening(String.valueOf(screening));
+				jobpostedDetails.setCountScheduledInterview(String.valueOf(scheduledInterview));
+				jobpostedDetails.setCountStatus(String.valueOf(status));
+				resp.setJobPostDetailsView(jobpostedDetails);
+				resp.setJobTittleList(jobtittle);
+				resp.setMasterCard(cardname);
+				resp.setInterviewMode(interviewModeDetails);
+				resp.setCandidateDetails(candidateDetails);
+				response.setErrors(new APIErrorModel("0000", "Sucessfully fetched "));
+				
+			}else
+			{
+				response.setErrors(new APIErrorModel("1111", "failed to fetched "));
+			}
+			response.setData(resp);
+		} catch (Exception e) {
+			// TODO: handle exception
+			response.setErrors(new APIErrorModel("1111", "failed to fetch "));
+			e.printStackTrace();
+			log.info("====managejobpost ===="+e.getMessage());
+		}
+		return response;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> changeCandidateStatusjob(JobPosting jobPost) {
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		log.info("service called of changeCandidateStatusjob"+jobPost);
+		JobPosting jobpostdetails = new JobPosting();
+		try {
+			
+			if(jobPost.getStatus().equals("3"))
+			{	
+				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobPost)).addValue("flag", "fetchcandidatestatusjob");
+
+				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_JOB_POSTING_DETAILS").execute(in);
+				log.info(out);
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				
+				List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-1");
+				List<Map<String, Object>> d1 = (List<Map<String, Object>>) out.get("#result-set-2");
+				
+				if ((Integer) out.get("sp_status") == 0) {
+					
+					for (Map<String, Object> map : d) {
+						jobpostdetails.setCandidateName(Optional.ofNullable(map.get("candidate_name")).map(Object::toString).orElse(""));
+						jobpostdetails.setCandidateEmail(Optional.ofNullable(map.get("candidate_email")).map(Object::toString).orElse(""));
+						jobpostdetails.setFilename(Optional.ofNullable(map.get("file_name")).map(Object::toString).orElse(""));
+						jobpostdetails.setFileType(Optional.ofNullable(map.get("file_type")).map(Object::toString).orElse(""));
+						jobpostdetails.setPdfBytes(Optional.ofNullable(map.get("cv")).map(obj -> (byte[]) obj).orElse(null));
+					}
+					
+					for (Map<String, Object> map : d1) {
+						jobpostdetails.setCompanyName(Optional.ofNullable(map.get("company_Name")).map(Object::toString).orElse(""));
+					}
+					
+				} else {
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
+				
+				
+				String sql_l = "Select VALUE from hfj_master_email where KEY_NAME='interview.mail.subject'";
+				List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_l);
+				String subject = sqlquery.get(0).get("VALUE").toString();
+				
+				String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='interview.mail.body'";
+				List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+				String body = sqlquery1.get(0).get("VALUE").toString();
+				
+				
+				body = body.replaceAll("<candidatename>", jobpostdetails.getCandidateName()).replaceAll("<jobTittle>", jobPost.getJobTittle())
+						.replaceAll("<companyname>", jobpostdetails.getCompanyName()).replaceAll("<DateTime>", jobPost.getInterviewDate()+"  "+jobPost.getInterviewTime())
+						.replaceAll("<interviewmode>", jobPost.getInterviewmode()).replaceAll("<link>", jobPost.getInterviewLink());
+				
+				String status = emailUtil.mailSendHtmlAttachment(jobpostdetails.getCandidateEmail(), subject, body,jobpostdetails.getPdfBytes(),jobpostdetails.getFilename(),jobpostdetails.getFileType(),jobPost.getInterViewerEmail());
+				if(status.equals("0000"))
+				{
+					SimpleJdbcCall simpleJdbcCall_1 = new SimpleJdbcCall(jdbcTemplate);
+					SqlParameterSource in_1 = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobPost)).addValue("flag", "updatecandidatestatusjob");
+
+					Map<String, Object> out_1 = simpleJdbcCall_1.withProcedureName("HFJ_JOB_POSTING_DETAILS").execute(in_1);
+					log.info(out_1);
+					log.info(out_1.get("sp_status"));
+					log.info(out_1.get("message"));
+									
+					if ((Integer) out_1.get("sp_status") == 0) {
+						response.setErrors(new APIErrorModel("0000", "Sucessfully updated"));
+					}else {
+						log.info(out_1.get("sp_status"));
+						log.info(out_1.get("message"));
+						response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+						throw new CustomException("Please Try again later!!");
+					}
+				}
+			}else if(jobPost.getStatus().equals("4"))
+			{
+
+				SimpleJdbcCall simpleJdbcCall_1 = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in_1 = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobPost)).addValue("flag", "updatecandidatesselectorreject");
+
+				Map<String, Object> out_1 = simpleJdbcCall_1.withProcedureName("HFJ_JOB_POSTING_DETAILS").execute(in_1);
+				log.info(out_1);
+				log.info(out_1.get("sp_status"));
+				log.info(out_1.get("message"));
+								
+				if ((Integer) out_1.get("sp_status") == 0) {
+					response.setErrors(new APIErrorModel("0000", "Sucessfully updated"));
+				}else {
+					log.info(out_1.get("sp_status"));
+					log.info(out_1.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
+			}
+			else
+			{
+				SimpleJdbcCall simpleJdbcCall_1 = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in_1 = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobPost)).addValue("flag", "updatecandidatestatusjob");
+
+				Map<String, Object> out_1 = simpleJdbcCall_1.withProcedureName("HFJ_JOB_POSTING_DETAILS").execute(in_1);
+				log.info(out_1);
+				log.info(out_1.get("sp_status"));
+				log.info(out_1.get("message"));
+								
+				if ((Integer) out_1.get("sp_status") == 0) {
+					response.setErrors(new APIErrorModel("0000", "Sucessfully updated"));
+				}else {
+					log.info(out_1.get("sp_status"));
+					log.info(out_1.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
+			}
+			
+		} catch (Exception e) {
+			e.printStackTrace();
+			response.setErrors(new APIErrorModel("1111","Error occured in service in changeCandidateStatusjob"));
+			log.info("Error is occured"+e.getMessage());
+			// TODO: handle exception
+		}
+		return response;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> managejobinfo(JobPosting jobpost) {
+
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		JobPosting jobpostedDetails = new JobPosting();
+		List<JobPosting> jobtittle = new ArrayList<>(); 
+		List<JobPosting> skills = new ArrayList<>(); 
+		List<JobPosting> education = new ArrayList<>(); 
+		try {
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobpost)).addValue("flag", "jobinfo");
+
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_JOB_POSTING_DETAILS").execute(in);
+			
+			List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-1");
+			List<Map<String, Object>> d1 = (List<Map<String, Object>>) out.get("#result-set-2");
+			List<Map<String, Object>> d2 = (List<Map<String, Object>>) out.get("#result-set-3");
+			List<Map<String, Object>> d3 = (List<Map<String, Object>>) out.get("#result-set-4");
+			
+			
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+			if((Integer) out.get("sp_status") == 0)
+			{
+				for (Map<String, Object> map : d) {
+					
+					jobpostedDetails.setId(Optional.ofNullable(map.get("ID")).map(Object::toString).orElse(""));
+					jobpostedDetails.setCompanyId(Optional.ofNullable(map.get("company_id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setUserId(Optional.ofNullable(map.get("user_id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobType(Optional.ofNullable(map.get("job_type")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobTittle(Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse(""));
+					jobpostedDetails.setMinExp(Optional.ofNullable(map.get("min_exp")).map(Object::toString).orElse(""));
+					jobpostedDetails.setMaxExp(Optional.ofNullable(map.get("max_exp")).map(Object::toString).orElse(""));					
+					jobpostedDetails.setSalaryFigureMin(
+						    Optional.ofNullable(map.get("min_salary"))
+						            .map(val -> Double.valueOf(val.toString())) 
+						            .map(JobPostingEmployerServiceImpl::DoubleformatToIndianUnits) 
+						            .map(Object::toString) 
+						            .map(str -> str.replaceAll("(?i)\\s*LPA", "")) 
+						            .orElse("") 
+						);
+					jobpostedDetails.setSalaryFigureMax(
+						    Optional.ofNullable(map.get("max_salary"))
+						            .map(val -> Double.valueOf(val.toString())) 
+						            .map(JobPostingEmployerServiceImpl::DoubleformatToIndianUnits) 
+						            .map(Object::toString) 
+						            .map(str -> str.replaceAll("(?i)\\s*LPA", "")) 
+						            .orElse("") 
+						);
+					
+					jobpostedDetails.setStartDate(Optional.ofNullable(map.get("created_date")).map(Object::toString).orElse(""));
+					jobpostedDetails.setEndDate(Optional.ofNullable(map.get("posting_end_date")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobloc(Optional.ofNullable(map.get("location")).map(Object::toString).orElse(""));
+					jobpostedDetails.setCandidateApplied(Optional.ofNullable(map.get("candidate_applied")).map(Object::toString).orElse("0"));
+					jobpostedDetails.setCreatedBy(Optional.ofNullable(map.get("user_name")).map(Object::toString).orElse(""));
+					jobpostedDetails.setType(Optional.ofNullable(map.get("value")).map(Object::toString).orElse(""));
+					jobpostedDetails.setJobDescription(Optional.ofNullable(map.get("job_description")).map(Object::toString).orElse(""));
+					jobpostedDetails.setInternIndustry(Optional.ofNullable(map.get("industry")).map(Object::toString).orElse(""));
+					jobpostedDetails.setInternDepartment(Optional.ofNullable(map.get("department_name")).map(Object::toString).orElse(""));
+					jobpostedDetails.setInternRole(Optional.ofNullable(map.get("role")).map(Object::toString).orElse(""));
+					jobpostedDetails.setInternEmploymentType(Optional.ofNullable(map.get("employment_type")).map(Object::toString).orElse(""));
+				}
+				
+				for (Map<String, Object> map : d1) {
+					
+					JobPosting jobtitle = new JobPosting();
+					jobtitle.setName(Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse(""));
+					jobtitle.setId(Optional.ofNullable(map.get("ID")).map(Object::toString).orElse(""));
+					jobtittle.add(jobtitle);
+				}
+				
+				for (Map<String, Object> map : d2) {
+					
+					JobPosting jobtitle = new JobPosting();
+					jobtitle.setName(Optional.ofNullable(map.get("tech_name")).map(Object::toString).orElse(""));
+					skills.add(jobtitle);
+				}
+				
+				for (Map<String, Object> map : d3) {
+					
+					JobPosting jobtitle = new JobPosting();
+					jobtitle.setName(Optional.ofNullable(map.get("qualification")).map(Object::toString).orElse(""));
+					education.add(jobtitle);
+				}
+				
+				resp.setJobTittleList(jobtittle);
+				resp.setJobPostDetailsView(jobpostedDetails);
+				resp.setTechName(skills);
+				resp.setEducName(education);
+				response.setData(resp);				
+				response.setErrors(new APIErrorModel("0000", "Sucessfully fetched "));
+				
+			}else
+			{
+				response.setErrors(new APIErrorModel("1111", "failed to fetched "));
+			}
+			response.setData(resp);
+		} catch (Exception e) {
+			// TODO: handle exception
+			response.setErrors(new APIErrorModel("1111", "failed to fetch "));
+			e.printStackTrace();
+			log.info("====managejobpost ===="+e.getMessage());
+		}
+		return response;
+	}
 
 }

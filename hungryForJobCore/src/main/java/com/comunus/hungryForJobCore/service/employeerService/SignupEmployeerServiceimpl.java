@@ -173,6 +173,7 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 					if (differenceInMinutes < 2) {
 						LocalDateTime now = LocalDateTime.now();
 						log.info("The date is today and less than two minutes old.");
+						jdbcTemplate.execute("SET SQL_SAFE_UPDATES = 0");
 						String sql2 = "UPDATE HFJ_CANDIDATE_OTP_VERIFICATION SET USER_OTP=1,UPDATED_DATE=? WHERE user_email=? AND USER_OTP=0";
 						int result2 = jdbcTemplate.update(sql2, now, employerSignup.getCompanyEmailId());
 						if (result2 > 0) {

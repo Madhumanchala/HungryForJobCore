@@ -21,4 +21,16 @@ public interface JobPostingEmployerService {
 
 	ServiceResponseWrapperModel<ResponseModel> employerDownloadResume(JobPosting jobPlan);
 
+	ServiceResponseWrapperModel<ResponseModel> managejobpost(JobPosting jobpost);
+
+	ServiceResponseWrapperModel<ResponseModel> editjobpost(JobPosting jobpost);
+
+	ServiceResponseWrapperModel<ResponseModel> updatejobost(JobPosting jobpost);
+
+	ServiceResponseWrapperModel<ResponseModel> managejobpostview(JobPosting jobpost);
+
+	ServiceResponseWrapperModel<ResponseModel>  changeCandidateStatusjob(JobPosting jobpost);
+
+	ServiceResponseWrapperModel<ResponseModel> managejobinfo(JobPosting jobpost);
+
 }

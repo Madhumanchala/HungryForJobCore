@@ -32,6 +32,12 @@ public class SignUpController {
 		log.info(new JSONObject(signup));
 		return ResponseEntity.ok(signUpServiceImpl.checkExistedEmail(signup));
 	}
+	
+	@PostMapping(path = "/resendotpcandidate")
+	public ResponseEntity<Object> resendotpcandidate(@RequestBody SignUp signup) throws CustomException {
+		log.info(new JSONObject(signup));
+		return ResponseEntity.ok(signUpServiceImpl.resendotpcandidate(signup));
+	}
 
 	@PostMapping(path = "/ValidateOtp")
 	public ResponseEntity<Object> validateOtp(@RequestBody SignUp signup) throws CustomException {

@@ -64,5 +64,6 @@ public class SearchReq {
 	private List<Map<String, String>> detailsComment;
 	private String requiredSkills;
 	private List<String> listRequiredSkills;
+	private String name;
 	
 }

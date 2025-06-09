@@ -7,6 +7,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -138,24 +139,82 @@ public class DashboardServiceimpl implements DashboardService {
 		// TODO Auto-generated method stub
 		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
 		try {
-			log.info("Type of " + dashboard.getType());
-			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
-			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
-					.addValue("flag", dashboard.getType());
+			
+			
+			if(dashboard.getType().equals("updateCompanyProfile"))
+			{
+				String sql = "SELECT user_email FROM hfj_company_user_master WHERE user_email = ? " +
+			             "UNION " +
+			             "SELECT companyEmailId FROM hfj_candidate_company_master WHERE companyEmailId = ?";
 
-			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
-			log.info(out);
-			log.info(out.get("sp_status"));
-			log.info(out.get("message"));
+				List<String> result = jdbcTemplate.queryForList(sql, new Object[] { dashboard.getEmailId(), dashboard.getEmailId() }, String.class);
 
-			if ((Integer) out.get("sp_status") == 0) {
-				response.setErrors(new APIErrorModel("0000", "Saved Sucessfully"));
-			} else {
+				boolean emailExists = !result.isEmpty();
+				
+				if(emailExists)
+				{
+					response.setErrors(new APIErrorModel("1100", "Already Existed"));
+					
+
+					SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+					SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
+							.addValue("flag", dashboard.getType());
+					Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+					log.info(out);
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+
+					if ((Integer) out.get("sp_status") == 0) {
+						response.setErrors(new APIErrorModel("0000", "Updated successfully. Email was not updated as it already exists."));
+					} else {
+						log.info(out.get("sp_status"));
+						log.info(out.get("message"));
+						response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+						throw new CustomException("Please Try again later!!");
+					}
+					
+				}else
+				{
+					SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+					SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
+							.addValue("flag", dashboard.getType());
+					Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+					log.info(out);
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+
+					if ((Integer) out.get("sp_status") == 0) {
+						response.setErrors(new APIErrorModel("0000", "updated Sucessfully"));
+					} else {
+						log.info(out.get("sp_status"));
+						log.info(out.get("message"));
+						response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+						throw new CustomException("Please Try again later!!");
+					}
+				}
+				
+			}else
+			{
+				log.info("Type of " + dashboard.getType());
+				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
+						.addValue("flag", dashboard.getType());
+
+				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+				log.info(out);
 				log.info(out.get("sp_status"));
 				log.info(out.get("message"));
-				response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
-				throw new CustomException("Please Try again later!!");
+
+				if ((Integer) out.get("sp_status") == 0) {
+					response.setErrors(new APIErrorModel("0000", "updated Sucessfully"));
+				} else {
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
 			}
+			
 
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -233,7 +292,7 @@ public class DashboardServiceimpl implements DashboardService {
 					status = emailUtil.mailSendHtml(dashboard.getEmailId(), subject, body);
 				}
 				
-				if (status.equals("0000")) {
+				if (status.equals("0000") &&  countadmin.equals("1111")) {
 					String passwordencode = passwordEncoder.encode(password);
 					String encrypt = encryptUtil.encrypt(passwordencode);
 					dashboard.setPassword(encrypt);
@@ -736,6 +795,7 @@ public class DashboardServiceimpl implements DashboardService {
 		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
 		ResponseModel resp = new ResponseModel();
 		List<Dashboard> dash = new ArrayList<>();
+		List<Dashboard> cardname = new ArrayList<>();
 		Dashboard countjobdetail = new Dashboard();
 		try {
 			
@@ -749,8 +809,11 @@ public class DashboardServiceimpl implements DashboardService {
 			log.info(out.get("message"));
 			
 			if ((Integer) out.get("sp_status") == 0) {
+				
 				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
 				List<Map<String, Object>> resultSet1 = (List<Map<String, Object>>) out.get("#result-set-2");
+				List<Map<String, Object>> resultSet2 = (List<Map<String, Object>>) out.get("#result-set-3");
+				
 				for (Map<String, Object> map : resultSet) {
 					Dashboard jobdetails = new Dashboard();
 					jobdetails.setJobHeading(Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse(""));
@@ -769,19 +832,29 @@ public class DashboardServiceimpl implements DashboardService {
 					}).orElse(""));
 					jobdetails.setPostingApplied(Optional.ofNullable(map.get("applied")).map(Object::toString).orElse("0"));
 					jobdetails.setPostingScreening(Optional.ofNullable(map.get("screening")).map(Object::toString).orElse("0"));
-					jobdetails.setPostingInterview(Optional.ofNullable(map.get("interview")).map(Object::toString).orElse("0"));
-					jobdetails.setPostingHired(Optional.ofNullable(map.get("Hired")).map(Object::toString).orElse("0"));
-					jobdetails.setPostingTest(Optional.ofNullable(map.get("Test")).map(Object::toString).orElse("0"));
+					jobdetails.setPostingInterview(Optional.ofNullable(map.get("scheduledinterview")).map(Object::toString).orElse("0"));
+					jobdetails.setPostingHired(Optional.ofNullable(map.get("status")).map(Object::toString).orElse("0"));
+//					jobdetails.setPostingTest(Optional.ofNullable(map.get("Test")).map(Object::toString).orElse("0"));
 					dash.add(jobdetails);
 				}
+				
 				for (Map<String, Object> map : resultSet1) {
 					countjobdetail.setCountJobPosted(Optional.ofNullable(map.get("jobposted")).map(Object::toString).orElse(""));
 					countjobdetail.setCountJobShortlisted(Optional.ofNullable(map.get("shortlisted")).map(Object::toString).orElse(""));
 					countjobdetail.setCountJobApplicants(Optional.ofNullable(map.get("applicants")).map(Object::toString).orElse(""));
 					countjobdetail.setCountJobHired(Optional.ofNullable(map.get("hiredsuccess")).map(Object::toString).orElse(""));
 				}
+				
+				for (Map<String, Object>  map : resultSet2) {
+					Dashboard carddetails = new Dashboard();
+					carddetails.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+					carddetails.setName(Optional.ofNullable(map.get("name")).map(Object::toString).orElse(""));
+					cardname.add(carddetails);
+				}
+				
 				response.setErrors(new APIErrorModel("0000", "Sucessfully fetched "));
 				resp.setCountJobDetails(countjobdetail);
+				resp.setCardDetails(cardname);
 				resp.setJobdetails(dash);
 				
 			}else

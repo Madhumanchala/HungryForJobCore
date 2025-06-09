@@ -33,4 +33,6 @@ public interface SignUpService {
 
 	public Object addNewCompany(SignUp signup);
 
+	public Object resendotpcandidate(SignUp signup);
+
 }

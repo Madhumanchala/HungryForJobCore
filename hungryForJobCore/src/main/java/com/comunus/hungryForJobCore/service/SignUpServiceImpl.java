@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
-import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -174,6 +173,7 @@ public class SignUpServiceImpl implements SignUpService{
 					if (differenceInMinutes < 2) {
 						LocalDateTime now = LocalDateTime.now();
 						log.info("The date is today and less than two minutes old.");
+						jdbcTemplate.execute("SET SQL_SAFE_UPDATES = 0");
 						String sql2 = "UPDATE HFJ_CANDIDATE_OTP_VERIFICATION SET USER_OTP=1,UPDATED_DATE=? WHERE user_email=? AND USER_OTP=0";
 						int result2 = jdbcTemplate.update(sql2, now, signup.getEmailInput());
 						if (result2 > 0) {
@@ -1136,6 +1136,113 @@ public class SignUpServiceImpl implements SignUpService{
 			e.printStackTrace();
 			log.info("Exception is occured addNewCompany "+e.getMessage());
 			response.setErrors(new APIErrorModel("9999", "Unexpected error occurred"));
+			// TODO: handle exception
+		}
+		return response;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<SignUp> resendotpcandidate(SignUp signup) {
+		ServiceResponseWrapperModel<SignUp> response = new ServiceResponseWrapperModel<>();
+		Random rand = new Random();
+		long randomNo = rand.nextInt(9000);
+		try {
+			
+			if(signup.getType().equals("candidate"))
+			{
+				StringBuilder otp = new StringBuilder();
+
+				for (int i = 0; i < 4; i++) {
+				    int digit = rand.nextInt(10); // Generates a digit from 0 to 9
+				    otp.append(digit);
+				}
+
+				String sql_1 = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.subject'";
+				List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_1);
+				String subject = sqlquery.get(0).get("VALUE").toString();
+				String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.body'";
+				List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+				String body = sqlquery1.get(0).get("VALUE").toString();
+				body = body.replaceAll("<candidate_otp>", String.valueOf(otp.toString()));
+				String status = mail.mailSendHtml(signup.getEmailInput(),subject ,body);
+				
+				if (status.equals("0000")) {	
+					log.info("mail is sent to user");
+					SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate)
+							.withProcedureName("HFG_SIGNUP_INUP");
+					MapSqlParameterSource in = new MapSqlParameterSource();
+					JSONObject json = new JSONObject();
+					json.put("email", signup.getEmailInput());
+					json.put("randomNumber", randomNo);
+					String xml = json.toString();
+					in.addValue("signupXml", xml);
+					in.addValue("AttachmentData", "");
+					in.addValue("Type", "candidateforgetpass");
+					log.info("::::LLLL"+in);
+					Map<String, Object> res = simpleJdbcCall.execute(in);
+					String errorcode = res.get("errorcode").toString();
+					String message = res.get("message").toString();
+					if (errorcode.equals("0000")) {
+						log.info("inserted Sucessfully");
+						response.setErrors(new APIErrorModel("0000", "Otp sent your email"));
+						log.info("Insert Sucessfully ");
+					} else {
+						log.info("Exception in inserting the records in procedure ========" + "errorInfo ====="
+								+ message + "errorCode ========" + errorcode);
+						response.setErrors(new APIErrorModel("1111", "Please Try Again"));
+						throw new CustomException("Please Try again later!!");
+					}
+				} else {
+					log.info("mail is not sent to user or mail Exception");
+					response.setErrors(new APIErrorModel("1100", "please Try Again!!"));
+				}
+				
+			}else
+			{
+				String sql_1 = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.subject'";
+				List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql_1);
+				String subject = sqlquery.get(0).get("VALUE").toString();
+				String sql_2 = "Select VALUE from hfj_master_email where KEY_NAME='otp.mail.body'";
+				List<Map<String, Object>> sqlquery1 = jdbcTemplate.queryForList(sql_2);
+				String body = sqlquery1.get(0).get("VALUE").toString();
+				body = body.replaceAll("<candidate_otp>", String.valueOf(randomNo));
+				String status = mail.mailSendHtml(signup.getEmailInput(),subject ,body);
+				
+				if (status.equals("0000")) {	
+					log.info("mail is sent to user");
+					SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate)
+							.withProcedureName("HFG_SIGNUP_INUP");
+					MapSqlParameterSource in = new MapSqlParameterSource();
+					JSONObject json = new JSONObject();
+					json.put("email", signup.getEmailInput());
+					json.put("randomNumber", randomNo);
+					String xml = json.toString();
+					in.addValue("signupXml", xml);
+					in.addValue("AttachmentData", "");
+					in.addValue("Type", "insertOtpSignUp");
+					log.info("::::LLLL"+in);
+					Map<String, Object> res = simpleJdbcCall.execute(in);
+					String errorcode = res.get("errorcode").toString();
+					String message = res.get("message").toString();
+					if (errorcode.equals("0000")) {
+						log.info("inserted Sucessfully");
+						response.setErrors(new APIErrorModel("0000", "Otp sent your email"));
+						log.info("Insert Sucessfully ");
+					} else {
+						log.info("Exception in inserting the records in procedure ========" + "errorInfo ====="
+								+ message + "errorCode ========" + errorcode);
+						response.setErrors(new APIErrorModel("1111", "Please Try Again"));
+						throw new CustomException("Please Try again later!!");
+					}
+				} else {
+					log.info("mail is not sent to user or mail Exception");
+					response.setErrors(new APIErrorModel("1100", "please Try Again!!"));
+				}
+			}
+		
+		} catch (Exception e) {
+			e.printStackTrace();
+			log.info("Exception in mail checking ====="+e);
 			// TODO: handle exception
 		}
 		return response;

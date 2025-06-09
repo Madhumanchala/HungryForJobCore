@@ -70,4 +70,41 @@ public class JobPostController {
 		log.info("INSIDE :::::  saveJobPlan");
 		return ResponseEntity.ok(jobPostingService.employerDownloadResume(jobPlan));
 	}
+	
+	@PostMapping(path = "/managejobpost")
+	public ResponseEntity<Object> managejobpost(@RequestBody JobPosting jobpost) throws CustomException {
+		log.info("INSIDE :::::  managejobpost");
+		return ResponseEntity.ok(jobPostingService.managejobpost(jobpost));
+	}
+	
+	@PostMapping(path = "/editjobpost")
+	public ResponseEntity<Object> editjobpost(@RequestBody JobPosting jobpost){
+		log.info("INSIDE :::::  editjobpost");
+		return ResponseEntity.ok(jobPostingService.editjobpost(jobpost));
+	}
+	
+	@PostMapping(path="/updatejobpost")
+	public ResponseEntity<Object> updatejobost(@RequestBody JobPosting jobpost){
+		log.info("INSIDE :::::  updatejobost");
+		return ResponseEntity.ok(jobPostingService.updatejobost(jobpost));
+	}
+	
+	@PostMapping(path="/jobpostview")
+	public ResponseEntity<Object> managejobpostview(@RequestBody JobPosting jobpost){
+		log.info("INSIDE :::::  managejobpostview");
+		return ResponseEntity.ok(jobPostingService.managejobpostview(jobpost));
+	}
+	
+	@PostMapping("/changeCandidateStatusjob")
+	public ResponseEntity<Object> changeCandidateStatusjob(@RequestBody JobPosting jobpost){
+		log.info("INSIDE :::::  managejobpostview");
+		return ResponseEntity.ok(jobPostingService.changeCandidateStatusjob(jobpost));
+	}
+	
+	@PostMapping("/managejobinfo")
+	public ResponseEntity<Object> managejobinfo(@RequestBody JobPosting jobpost){
+		log.info("INSIDE :::::  managejobinfo");
+		return ResponseEntity.ok(jobPostingService.managejobinfo(jobpost));
+	}
+	
 }

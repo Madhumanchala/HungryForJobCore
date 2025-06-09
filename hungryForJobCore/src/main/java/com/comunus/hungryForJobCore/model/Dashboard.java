@@ -92,5 +92,6 @@ public class Dashboard {
 	public String postingInterview;
 	public String postingTest;
 	public String postingHired;
+	public String accountType;
 	
 }

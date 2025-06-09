@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.apache.commons.codec.binary.Base64;
 import org.json.JSONArray;
@@ -440,7 +441,7 @@ public class CandidateServieImpl implements CandidateService {
 			}
 			career.setAllCities(signupserviceimpl.fetchDropDownData("getAllCitiesDetails"));
 			career.setSinglejobPostViewDetails(dash);
-			career.setJobPostingDetails(jobPostingdetails);
+			career.setJobPostingDetails(jobPostingdetails.stream().limit(5).collect(Collectors.toList()));
 			response.setData(career);
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -779,7 +780,7 @@ public class CandidateServieImpl implements CandidateService {
 						+ "left outer join hfj_candidate_personal_details pDetails\r\n"
 						+ " on pDetails.candidate_id=usermaster.candidate_id \r\n"
 						+ "left outer join hfj_candidate_cv_details  cvdetail on cvdetail.candidate_id=usermaster.candidate_id\r\n"
-						+ " WHERE  pDetails.candidate_id=? and usermaster.candidate_id=? and cvdetail.candidate_id=?";
+						+ " WHERE  pDetails.candidate_id=? and usermaster.candidate_id=? or cvdetail.candidate_id=?";
 				List<Map<String, Object>> rows8 = jdbcTemplate.queryForList(sql8, candidateId,candidateId,candidateId);
 				for (Map<String, Object> map : rows8) {
 					career.setUserName(map.get("candidate_name")!=null?map.get("candidate_name").toString():null);
@@ -826,9 +827,16 @@ public class CandidateServieImpl implements CandidateService {
 						career.setCvUploadedDate("Uploaded on "+formattedDate);
 					}else
 					{
-						LocalDate fixedDate = LocalDate.parse(cvCreatedDate);
-					     String formattedDate = fixedDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"));
-						career.setCvUploadedDate("Uploaded on "+formattedDate);
+						if(cvCreatedDate != null)
+						{
+							LocalDate fixedDate = LocalDate.parse(cvCreatedDate);
+						     String formattedDate = fixedDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"));
+							career.setCvUploadedDate("Uploaded on "+formattedDate);
+						}else
+						{
+							career.setCvUploadedDate("");
+						}
+						
 					}
 					
 					career.setCandidateId(candidateId);

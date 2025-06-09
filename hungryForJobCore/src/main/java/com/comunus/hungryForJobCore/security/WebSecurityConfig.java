@@ -101,7 +101,7 @@ public class WebSecurityConfig {
 						.antMatchers("/empaddCandidates").permitAll()
 						.antMatchers("/searchedJob").permitAll()
 						.antMatchers("/expireOtp").permitAll()
-						
+						.antMatchers("/resendotpcandidate").permitAll()
 						
 //						.antMatchers("/admindashboard").permitAll()
 //						.antMatchers("/updatePlanStatus").permitAll()
