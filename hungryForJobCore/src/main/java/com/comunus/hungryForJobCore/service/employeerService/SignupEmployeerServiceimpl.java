@@ -468,7 +468,7 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 		ResponseModel resp = new ResponseModel();
 		try {
 			List<Menu> menuDetails = new ArrayList<>();
-			String sql = "SELECT id,menu_name,parentId,menu_url FROM hfj_master_menu WHERE status=1";
+			String sql = "SELECT id,menu_name,parentId,menu_url,companystatus,priority FROM hfj_master_menu WHERE status=1";
 			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql);
 			for (Map<String, Object> map : rows) {
 				Menu menu = new Menu();
@@ -476,8 +476,12 @@ public class SignupEmployeerServiceimpl implements SignupEmployeerService {
 				menu.setMenuName(map.get("menu_name").toString());
 				menu.setParentId(map.get("parentId")!=null?map.get("parentId").toString():null);
 				menu.setMenuUrl(map.get("menu_url")!=null?map.get("menu_url").toString():null);
+				menu.setPriority(Optional.ofNullable(map.get("priority")).map(Object::toString).map(Integer::parseInt).orElse(0));
+				menu.setCompanyStatus(Optional.ofNullable(map.get("companystatus")).map(Object::toString).map(Integer::parseInt).orElse(0));
 				menuDetails.add(menu);
 			}
+			menuDetails.sort(Comparator.comparingInt(pd -> pd.getPriority() == 0? Integer.MAX_VALUE:pd.getPriority()));
+			log.info("sequennce of prority == "+menuDetails);
 			resp.setMenudetails(menuDetails);
 			response.setData(resp);
 			response.setErrors(new APIErrorModel("0000", "Data Fetched Successfully "));
