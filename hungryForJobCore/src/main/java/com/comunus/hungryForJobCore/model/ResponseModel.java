@@ -6,6 +6,7 @@ import com.comunus.hungryForJobCore.employeer.Model.FolderDetails;
 import com.comunus.hungryForJobCore.employeer.Model.JobPosting;
 import com.comunus.hungryForJobCore.employeer.Model.Menu;
 import com.comunus.hungryForJobCore.employeer.Model.SearchReq;
+import com.comunus.hungryForJobCore.employeer.Model.companyProfiledetails;
 
 import lombok.Data;
 
@@ -32,26 +33,26 @@ public class ResponseModel {
 	private String instituteId;
 	private String gradingSystemId;
 	private String passingYear;
-	private List<Dashboard>	jobPostingDetails;
-	private List<DropDown> 	jobPostingSkills;
-	private List<DropDown> 	jobPostingLocation;
-	private List<DropDown> 	jobPostingIndustry;
-	private List<DropDown> 	jobPostingDepartment;
-	private List<DropDown> 	jobPostingRole;
-	private List<DropDown> 	jobPostingEducationQualification;
-	private List<DropDown>  jobPostingSkillsFramework;
-	private List<DropDown>  internPerksAndBenefits;
-	
+	private List<Dashboard> jobPostingDetails;
+	private List<DropDown> jobPostingSkills;
+	private List<DropDown> jobPostingLocation;
+	private List<DropDown> jobPostingIndustry;
+	private List<DropDown> jobPostingDepartment;
+	private List<DropDown> jobPostingRole;
+	private List<DropDown> jobPostingEducationQualification;
+	private List<DropDown> jobPostingSkillsFramework;
+	private List<DropDown> internPerksAndBenefits;
+
 	private List<DropDown> masterCourse;
 	private List<DropDown> degreeCourse;
 	private List<DropDown> phdCourse;
 	private List<DropDown> fetchCompany;
-	
+
 	private List<Menu> menudetails;
-	
+
 	private List<AdminModel> registerCompanyDetails;
 	private AdminModel countOfCompanyDetails;
-	
+
 	private List<FolderDetails> folderDetails;
 	private List<FolderDetails> folderCandidateDetais;
 	private Dashboard userdetails;
@@ -61,24 +62,21 @@ public class ResponseModel {
 	private Dashboard countJobDetails;
 	private List<JobPosting> listJobPostDetails;
 	private JobPosting editJobpostingDetails;
-	
-	
-	
+
 	private JobPosting jobPostDetailsView;
 	private List<JobPosting> jobTittleList;
 	private List<JobPosting> masterCard;
 	private List<JobPosting> candidateDetails;
 	private List<JobPosting> interviewMode;
 	private List<Dashboard> cardDetails;
-	
-	
+
 	private List<JobPosting> cities;
 	private List<JobPosting> masterStatus;
 	private List<DropDown> jobPostStatus;
-	
+
 	private List<JobPosting> techName;
 	private List<JobPosting> educName;
-	
-	
-	
+	private companyProfiledetails companyDetails;
+	private List<String> perksAndBenefits;
+
 }

@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 public class CandidateUserMaster {
-	
+
 	private long candidateId;
 	private String candidateEmail;
 	private long candidateMobile;
@@ -17,5 +17,6 @@ public class CandidateUserMaster {
 	private Date lastUpdatedDate;
 	private Date createdDate;
 	private Date modifiedDate;
+	private String companyId;
 
 }

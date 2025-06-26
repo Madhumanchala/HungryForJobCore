@@ -66,4 +66,8 @@ public class SearchReq {
 	private List<String> listRequiredSkills;
 	private String name;
 	
+	private String isVisible;
+	
+	
+	
 }
