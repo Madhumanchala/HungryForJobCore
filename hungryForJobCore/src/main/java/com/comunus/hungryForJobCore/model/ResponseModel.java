@@ -79,4 +79,7 @@ public class ResponseModel {
 	private companyProfiledetails companyDetails;
 	private List<String> perksAndBenefits;
 
+	private List<DropDown> interviewerPanel;
+	private List<DropDown> clients;
+	private List<DropDown> operatedByUser;
 }

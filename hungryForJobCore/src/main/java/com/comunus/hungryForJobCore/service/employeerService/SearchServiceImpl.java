@@ -33,6 +33,7 @@ import com.comunus.hungryForJobCore.employeer.Model.managesearchmodel;
 import com.comunus.hungryForJobCore.exception.CustomException;
 import com.comunus.hungryForJobCore.model.APIErrorModel;
 import com.comunus.hungryForJobCore.model.Dashboard;
+import com.comunus.hungryForJobCore.model.DropDown;
 import com.comunus.hungryForJobCore.model.ResponseModel;
 import com.comunus.hungryForJobCore.model.ServiceResponseWrapperModel;
 import com.comunus.hungryForJobCore.service.SignUpServiceImpl;
@@ -692,9 +693,10 @@ public class SearchServiceImpl implements SearchService {
 	// shahrukh
 
 	@Override
-	public boolean searchByEmail(SearchRequest data) {
+	public ServiceResponseWrapperModel<DropDown> searchByEmail(SearchRequest data) {
 		// TODO Auto-generated method stub
-		boolean response = false;
+//		boolean response = false;
+		ServiceResponseWrapperModel<DropDown> response = new ServiceResponseWrapperModel<>();
 		try {
 
 			final String SQL_SEARCH_USER = "SELECT * FROM HFJ_CANDIDATE_USER_MASTER WHERE CANDIDATE_EMAIL = ? OR CANDIDATE_MOBILE = ?";
@@ -703,9 +705,16 @@ public class SearchServiceImpl implements SearchService {
 
 			log.info(queryForList);
 			if (queryForList.size() > 0) {
-				response = true;
+				
+				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) queryForList;
+				for (Map<String, Object> map : resultSet) {
+					DropDown dropDown = new DropDown();
+					dropDown.setId(Optional.ofNullable(map.get("candidate_id")).map(Object::toString).map(Integer::parseInt).orElse(0));
+					response.setData(dropDown);
+				}
+				response.setErrors(new APIErrorModel("200", "true"));
 			} else {
-				response = false;
+				response.setErrors(new APIErrorModel("200", "false"));
 			}
 
 		} catch (Exception e) {

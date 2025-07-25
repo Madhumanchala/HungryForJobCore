@@ -488,7 +488,8 @@ public class CandidateServieImpl implements CandidateService {
 				String sql = "SELECT company.fullName, company.companyEmailId, jobpost.job_title AS jobname,jobpost.created_date  " +
 			             "FROM hfj_candidate_company_master company " +
 			             "INNER JOIN hfj_jobs_posting jobpost " +
-			             "ON company.company_id = jobpost.user_id " +
+//			             "ON company.company_id = jobpost.user_id " +
+			             "ON company.company_id = jobpost.company_id " +
 			             "WHERE jobpost.ID = ?";
 
 			// Execute the query using `career.getId()` as a parameter
@@ -1121,34 +1122,82 @@ public class CandidateServieImpl implements CandidateService {
 	public ServiceResponseWrapperModel<CareerDetails> updateSkills(CareerDetails career) {
 		ServiceResponseWrapperModel<CareerDetails> response = new ServiceResponseWrapperModel<>();
 		try {
-			Map<String, Map<String, String>> map = career.getKeySkills();
-			if (map != null && map.size() > 0) {
-				JSONObject json = new JSONObject();
+			
+			if ("UpdateSkills".equals(career.getType())) {
+				Map<String, Map<String, String>> map = career.getKeySkills();
+				if (map != null && map.size() > 0) {
+					JSONObject json = new JSONObject();
+					SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate).withProcedureName("HFG_SIGNUP_INUP");
+					MapSqlParameterSource in = new MapSqlParameterSource();
+					for (Map.Entry<String, Map<String, String>> outerEntry : map.entrySet()) {
+						Map<String, String> innerMap = outerEntry.getValue();
+						// Iterate over the entries of the inner map
+						json.put("id", innerMap.get("id"));
+						json.put("techId", innerMap.get("techId"));
+						json.put("years", innerMap.get("years"));
+						json.put("months", innerMap.get("months"));
+						json.put("candidateId", career.getCandidateId());
+					}
+					String jsonString = json.toString();
+					log.info("==== xml data ===" + jsonString);
+					in.addValue("signupXml", jsonString);
+					in.addValue("Type", "updateSkills");
+					in.addValue("attachmentdata", "");
+					Map<String, Object> res = simpleJdbcCall.execute(in);
+					String errorcode = res.get("errorcode").toString();
+					String message = res.get("message").toString();
+					if (errorcode.equals("0000")) {
+						response.setErrors(new APIErrorModel("0000", "Sucessfully  updateSkills"));
+						log.info("updateSkills Sucessfully ");
+						log.info("updateSkills Sucessfully in skills Details");
+					} else {
+						response.setErrors(new APIErrorModel("1111", "Failed To updateSkills"));
+						throw new SQLException("Carrer failed: " + message + " (Error code: " + errorcode + ")");
+					}
+				}
+			} else if ("deleteSkill".equals(career.getType())) {
+				log.info("delete skill =====  type ======" + career.getType());
+				
 				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate).withProcedureName("HFG_SIGNUP_INUP");
 				MapSqlParameterSource in = new MapSqlParameterSource();
-				for (Map.Entry<String, Map<String, String>> outerEntry : map.entrySet()) {
-					Map<String, String> innerMap = outerEntry.getValue();
-					// Iterate over the entries of the inner map
-					json.put("id", innerMap.get("id"));
-					json.put("techId", innerMap.get("techId"));
-					json.put("years", innerMap.get("years"));
-					json.put("months", innerMap.get("months"));
-					json.put("candidateId", career.getCandidateId());
-				}
-				String jsonString = json.toString();
-				log.info("==== xml data ===" + jsonString);
-				in.addValue("signupXml", jsonString);
-				in.addValue("Type", "updateSkills");
+				JSONObject obj = new JSONObject();
+				obj.put("id",career.getId());
+				String xml = obj.toString();
+				in.addValue("signupXml", xml);
+				in.addValue("Type", "deleteSkill");
 				in.addValue("attachmentdata", "");
 				Map<String, Object> res = simpleJdbcCall.execute(in);
+				
 				String errorcode = res.get("errorcode").toString();
 				String message = res.get("message").toString();
+				
 				if (errorcode.equals("0000")) {
-					response.setErrors(new APIErrorModel("0000", "Sucessfully  updateSkills"));
-					log.info("updateSkills Sucessfully ");
-					log.info("updateSkills Sucessfully in skills Details");
+					response.setErrors(new APIErrorModel("0000", "Skill Deleted Successfully"));
+					log.info("deleted skills successfully");
 				} else {
-					response.setErrors(new APIErrorModel("1111", "Failed To updateSkills"));
+					response.setErrors(new APIErrorModel("1111", "Failed To delete skill"));
+					throw new SQLException("Carrer failed: " + message + " (Error code: " + errorcode + ")");
+				}
+			} else if ("deleteEmployement".equals(career.getType())) {
+				
+				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate).withProcedureName("HFG_SIGNUP_INUP");
+				MapSqlParameterSource in = new MapSqlParameterSource();
+				JSONObject obj = new JSONObject();
+				obj.put("id",career.getId());
+				String xml = obj.toString();
+				in.addValue("signupXml", xml);
+				in.addValue("Type", "deleteEmployement");
+				in.addValue("attachmentdata", "");
+				Map<String, Object> res = simpleJdbcCall.execute(in);
+				
+				String errorcode = res.get("errorcode").toString();
+				String message = res.get("message").toString();
+				
+				if (errorcode.equals("0000")) {
+					response.setErrors(new APIErrorModel("0000", "Employment Deleted Successfully"));
+					log.info("deleted employement successfully");
+				} else {
+					response.setErrors(new APIErrorModel("1111", "Failed To delete employement"));
 					throw new SQLException("Carrer failed: " + message + " (Error code: " + errorcode + ")");
 				}
 			}

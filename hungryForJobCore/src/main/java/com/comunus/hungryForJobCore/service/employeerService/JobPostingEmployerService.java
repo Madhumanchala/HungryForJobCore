@@ -10,7 +10,7 @@ public interface JobPostingEmployerService {
 
 	ServiceResponseWrapperModel<ResponseModel> saveJobPost(JobPosting jobPost);
 
-	ServiceResponseWrapperModel<ResponseModel> jobPost();
+	ServiceResponseWrapperModel<ResponseModel> jobPost(JobPosting jobPost);
 
 	ServiceResponseWrapperModel<ResponseModel> fetchSkillFramework(JobPosting jobPost);
 

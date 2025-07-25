@@ -336,7 +336,7 @@ public class DashboardServiceimpl implements DashboardService {
 				log.info(out.get("message"));
 
 				if ((Integer) out.get("sp_status") == 0) {
-					response.setErrors(new APIErrorModel("0000", "created a user sucessfully"));
+					response.setErrors(new APIErrorModel("0000", "updated a user sucessfully"));
 				} else {
 					log.info(out.get("sp_status"));
 					log.info(out.get("message"));
@@ -355,13 +355,53 @@ public class DashboardServiceimpl implements DashboardService {
 				log.info(out.get("message"));
 
 				if ((Integer) out.get("sp_status") == 0) {
-					response.setErrors(new APIErrorModel("0000", "created a user sucessfully"));
+					response.setErrors(new APIErrorModel("0000", "deleted a user sucessfully"));
 				} else {
 					log.info(out.get("sp_status"));
 					log.info(out.get("message"));
 					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
 					throw new CustomException("Please Try again later!!");
 				}
+			} else if (dashboard.getType().equals("changeStatus")) {
+				
+				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
+						.addValue("flag", "changeStatus");
+
+				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+				log.info(out);
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				
+				if ((Integer) out.get("sp_status") == 0) {
+					response.setErrors(new APIErrorModel("0000", "updated sucessfully"));
+				} else {
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
+				
+			} else if (dashboard.getType().equals("managerStatus")) {
+				
+				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(dashboard))
+						.addValue("flag", "managerStatus");
+
+				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_COMPANYDASHBOARD").execute(in);
+				log.info(out);
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				
+				if ((Integer) out.get("sp_status") == 0) {
+					response.setErrors(new APIErrorModel("0000", "updated sucessfully"));
+				} else {
+					log.info(out.get("sp_status"));
+					log.info(out.get("message"));
+					response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+					throw new CustomException("Please Try again later!!");
+				}
+				
 			} else {
 				log.info("service is not called ====== ");
 			}
@@ -397,11 +437,11 @@ public class DashboardServiceimpl implements DashboardService {
 				for (Map<String, Object> map : resultSet) {
 					Dashboard dash = new Dashboard();
 					dash.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
-					;
 					dash.setUserName(Optional.ofNullable(map.get("user_name")).map(Object::toString).orElse(""));
 					dash.setEmailId(Optional.ofNullable(map.get("user_email")).map(Object::toString).orElse(""));
 					dash.setMobileNo(Optional.ofNullable(map.get("user_mobile")).map(Object::toString).orElse(""));
 					dash.setRoleName(Optional.ofNullable(map.get("role_name")).map(Object::toString).orElse(""));
+					dash.setStatus(Optional.ofNullable(map.get("status")).map(Object::toString).orElse(""));
 					details.add(dash);
 				}
 

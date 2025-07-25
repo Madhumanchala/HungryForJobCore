@@ -28,17 +28,18 @@ public class ClientServiceImpl implements ClientService {
 	JdbcTemplate jdbctemplate;
 
 	@Override
-	public ServiceResponseWrapperModel<SearchResp> addClient(companyProfiledetails companyProfiledetails) {
+	public ServiceResponseWrapperModel<List<companyProfiledetails>> addClient(companyProfiledetails companyProfiledetails) {
 
-		ServiceResponseWrapperModel<SearchResp> response = new ServiceResponseWrapperModel<>();
+//		ServiceResponseWrapperModel<SearchResp> response = new ServiceResponseWrapperModel<>();
+		ServiceResponseWrapperModel<List<companyProfiledetails>> response = new ServiceResponseWrapperModel<>();
 
 		try {
 
 			if (companyProfiledetails.getFlag().equals("insert")) {
 
-				String sql = "SELECT * FROM HFJ_MASTER_CLIENT WHERE CLIENT_NAME = ?";
+				String sql = "SELECT * FROM HFJ_MASTER_CLIENT WHERE CLIENT_NAME = ? AND COMPANYID = ?";
 				List<Map<String, Object>> existingCleint = jdbctemplate.queryForList(sql,
-						companyProfiledetails.getName());
+						companyProfiledetails.getName(), companyProfiledetails.getCompanyId());
 
 				// Step 2: If list is not empty, Client is already exists
 				if (!existingCleint.isEmpty()) {
@@ -56,7 +57,23 @@ public class ClientServiceImpl implements ClientService {
 			Map<String, Object> out = simpleJdbcCall.execute(inParams);
 
 			log.info("Procedure Output: {}", out);
+			
+			String sql = "SELECT * FROM HFJ_MASTER_CLIENT WHERE COMPANYID = ?";
+			List<Map<String, Object>> list = jdbctemplate.queryForList(sql, companyProfiledetails.getCompanyId());
 
+			List<companyProfiledetails> client = new ArrayList<>();
+
+			for (Map<String, Object> map : list) {
+				companyProfiledetails companyprofile = new companyProfiledetails();
+				companyprofile.setId(Optional.ofNullable(map.get("client_id")).map(Object::toString).orElse(null));
+				companyprofile.setName(Optional.ofNullable(map.get("client_name")).map(Object::toString).orElse(null));
+				companyprofile.setStatus(Optional.ofNullable(map.get("status")).map(Object::toString).orElse(null));
+
+				client.add(companyprofile);
+			}
+			
+			response.setData(client);
+			
 			if ((Integer) out.get("sp_status") == 0) {
 				response.setErrors(new APIErrorModel("0000", "Client Details Saved Successfully"));
 			} else {

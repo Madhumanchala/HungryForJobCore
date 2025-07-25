@@ -28,9 +28,9 @@ public class JobPostController {
 	JobPostingEmployerService jobPostingService;
 
 	@PostMapping(path = "/jobPost")
-	public ResponseEntity<Object> jobPost() throws CustomException {
+	public ResponseEntity<Object> jobPost(@RequestBody JobPosting jobPost) throws CustomException {
 		log.info("INSIDE :::::  jobPost");
-		return ResponseEntity.ok(jobPostingService.jobPost());
+		return ResponseEntity.ok(jobPostingService.jobPost(jobPost));
 	}
 
 	@PostMapping(path = "/saveJobPost")

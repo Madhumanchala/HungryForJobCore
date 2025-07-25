@@ -140,6 +140,32 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 		}
 		return fetchData;
 	}
+	
+	public List<DropDown> fetchDetailsjob(String procName, String type, JobPosting jobPost) {
+		List<DropDown> fetchData = new ArrayList<>();
+		try {
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobPost)).addValue("flag", type);
+
+			Map<String, Object> out = simpleJdbcCall.withProcedureName(procName).execute(in);
+			if ((Integer) out.get("sp_status") == 0) {
+				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
+				for (Map<String, Object> map : resultSet) {
+					DropDown dropdown = new DropDown();
+					dropdown.setId(
+							Optional.ofNullable(map.get("ID")).map(Object::toString).map(Integer::valueOf).orElse(0));
+					dropdown.setName(Optional.ofNullable(map.get("NAME")).map(Object::toString).orElse(""));
+					fetchData.add(dropdown);
+				}
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+			log.info("Exception =====in===proc name=" + procName + "== type=" + type + "  " + e.getMessage());
+			// TODO: handle exception
+		}
+		return fetchData;
+	}
 //	************************* End ****************************
 
 	public ServiceResponseWrapperModel<ResponseModel> saveJobPost(JobPosting jobPost) {
@@ -202,7 +228,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 		return response;
 	}
 
-	public ServiceResponseWrapperModel<ResponseModel> jobPost() {
+	public ServiceResponseWrapperModel<ResponseModel> jobPost(JobPosting jobPost) {
 		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
 		ResponseModel resp = new ResponseModel();
 		log.info("service called of jobPost");
@@ -220,7 +246,11 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 																											// Education
 			resp.setInternPerksAndBenefits(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS", "FAPB")); // fAD fetch all Perks
 																								// Benefits
+			resp.setClients(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS", "FCC", jobPost)); // FCC Fetch Company Clients
+			resp.setOperatedByUser(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS", "FCU", jobPost)); // FCU Fetch Company Users
 			resp.setJobPostStatus(fetchDetailsjob("HFJ_FOLDER_GET_DETAILS", "masterstatusjob"));
+			
+			
 			response.setErrors(new APIErrorModel("0000", "Successfully Fetched Data"));
 			response.setData(resp);
 
@@ -1147,6 +1177,11 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 							Optional.ofNullable(map.get("candidateinterview")).map(Object::toString).orElse("0"));
 					jobpostedDetails
 							.setCreatedBy(Optional.ofNullable(map.get("user_name")).map(Object::toString).orElse(""));
+					jobpostedDetails.setOperatedBy(Optional.ofNullable(map.get("operated_by")).map(Object::toString).orElse(""));
+					jobpostedDetails.setOperatedById(Optional.ofNullable(map.get("operatedBy_Id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setInternDuration(Optional.ofNullable(map.get("Duration")).map(Object::toString).orElse(""));
+					jobpostedDetails.setInternStipendMoney(Optional.ofNullable(map.get("stipend")).map(Object::toString).orElse(""));
+					jobpostedDetails.setInternStipendConfirm(Optional.ofNullable(map.get("offering_stipend")).map(Object::toString).orElse(""));
 					jobposting.add(jobpostedDetails);
 				}
 				for (Map<String, Object> map : d1) {
@@ -1198,6 +1233,8 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 																											// Education
 			resp.setInternPerksAndBenefits(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS", "FAPB")); // fAD fetch all Perks
 																								// Benefits
+			resp.setClients(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS", "FCC", jobpost)); // FCC Fetch Company Clients
+			resp.setOperatedByUser(fetchDetailsjob("HFJ_JOB_POSTING_DETAILS", "FCU", jobpost)); // FCU Fetch Company Users
 			resp.setJobPostStatus(fetchDetailsjob("HFJ_FOLDER_GET_DETAILS", "masterstatusjob"));
 
 			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
@@ -1282,6 +1319,8 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 							Optional.ofNullable(map.get("stipend")).map(Object::toString).orElse(""));
 					jobpostedDetails
 							.setInternRole(Optional.ofNullable(map.get("roleName")).map(Object::toString).orElse(""));
+					jobpostedDetails.setOperatedBy(Optional.ofNullable(map.get("OPERATED_BY")).map(Object::toString).orElse(""));
+					
 
 				}
 
@@ -1358,6 +1397,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 		List<JobPosting> jobtittle = new ArrayList<>();
 		List<JobPosting> candidateDetails = new ArrayList<>();
 		List<JobPosting> interviewModeDetails = new ArrayList<>();
+		List<DropDown> interviewPanel = new ArrayList<>();
 		try {
 			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
 			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobpost))
@@ -1371,6 +1411,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 			List<Map<String, Object>> d3 = (List<Map<String, Object>>) out.get("#result-set-4");
 			List<Map<String, Object>> d4 = (List<Map<String, Object>>) out.get("#result-set-5");
 			List<Map<String, Object>> d5 = (List<Map<String, Object>>) out.get("#result-set-6");
+			List<Map<String, Object>> d6 = (List<Map<String, Object>>) out.get("#result-set-7");
 			int Applied = 0;
 			int screening = 0;
 			int scheduledInterview = 0;
@@ -1522,6 +1563,19 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 					interviewmode.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
 					interviewModeDetails.add(interviewmode);
 				}
+				
+				for (Map<String, Object> map : d6) {
+
+//					JobPosting interviewmode = new JobPosting();
+//					interviewmode.setName(Optional.ofNullable(map.get("name")).map(Object::toString).orElse(""));
+//					interviewmode.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+//					interviewModeDetails.add(interviewmode);
+					
+					DropDown dropDown = new DropDown();
+					//dropDown.setId(Optional.ofNullable(map.get("interviewer_id")).map(id -> Integer.parseInt(id.toString())).orElse(0));
+					dropDown.setName(Optional.ofNullable(map.get("email")).map(Object::toString).orElse(""));
+					interviewPanel.add(dropDown);
+				}
 
 				jobpostedDetails.setCountApplied(String.valueOf(Applied));
 				jobpostedDetails.setCountScreening(String.valueOf(screening));
@@ -1532,6 +1586,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 				resp.setMasterCard(cardname);
 				resp.setInterviewMode(interviewModeDetails);
 				resp.setCandidateDetails(candidateDetails);
+				resp.setInterviewerPanel(interviewPanel);
 				response.setErrors(new APIErrorModel("0000", "Sucessfully fetched "));
 
 			} else {
@@ -1612,6 +1667,11 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 				String status = emailUtil.mailSendHtmlAttachment(jobpostdetails.getCandidateEmail(), subject, body,
 						jobpostdetails.getPdfBytes(), jobpostdetails.getFilename(), jobpostdetails.getFileType(),
 						jobPost.getInterViewerEmail());
+				
+				// For Candidate Email
+//				String status1 = emailUtil.mailSendHtmlAttachment(jobpostdetails.getCandidateEmail(), subject, body,
+//						null, jobpostdetails.getFilename(), jobpostdetails.getFileType(), jobPost.getInterViewerEmail());
+				
 				if (status.equals("0000")) {
 					SimpleJdbcCall simpleJdbcCall_1 = new SimpleJdbcCall(jdbcTemplate);
 					SqlParameterSource in_1 = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobPost))

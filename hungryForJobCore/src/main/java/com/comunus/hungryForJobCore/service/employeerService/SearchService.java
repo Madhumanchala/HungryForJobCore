@@ -8,6 +8,7 @@ import com.comunus.hungryForJobCore.employeer.Model.SearchRequest;
 import com.comunus.hungryForJobCore.employeer.Model.SearchResp;
 import com.comunus.hungryForJobCore.employeer.Model.managesearchmodel;
 import com.comunus.hungryForJobCore.exception.CustomException;
+import com.comunus.hungryForJobCore.model.DropDown;
 import com.comunus.hungryForJobCore.model.ResponseModel;
 import com.comunus.hungryForJobCore.model.ServiceResponseWrapperModel;
 
@@ -27,7 +28,7 @@ public interface SearchService {
 
 	public ServiceResponseWrapperModel<SearchResp> clickDeduct(DeductionPoints deduct);
 	
-	public boolean searchByEmail(SearchRequest data);
+	public ServiceResponseWrapperModel<DropDown> searchByEmail(SearchRequest data);
 
 	public ServiceResponseWrapperModel<SearchResp> managesearchdetails(managesearchmodel saveSearchmodel);
 

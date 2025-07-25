@@ -542,5 +542,39 @@ public class Schedulerserviceimpl {
 			log.info("Exception is occured == "+e);
 		}
 	}
+	
+	
+	@Scheduled(cron = "0 0 9 * * *")  
+//	@Scheduled(cron = "0 */2 * * * *")  
+	public void closeJobPost()
+	{
+		DateTimeFormatter formatter1 = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+		String formattedDate = LocalDateTime.now().format(formatter1);
+		
+		String sql = "SELECT * FROM hfj_jobs_posting WHERE STATUS = 1 AND COMPANY_ID <> 1";
+		List<Map<String, Object>> sqlquery = jdbcTemplate.queryForList(sql);
+		for (Map<String, Object> map : sqlquery) {
+			String createdDate = Optional.ofNullable(map.get("created_date")).map(Object::toString).orElse("");
+			String id = Optional.ofNullable(map.get("ID")).map(Object::toString).orElse("");
+			String jobPost = Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse("");
+			
+			DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+			
+			if (!createdDate.isEmpty()) {
+				LocalDateTime givendate = LocalDateTime.parse(createdDate);
+				LocalDateTime today = LocalDateTime.now();
+				
+				long daysDiff = ChronoUnit.DAYS.between(givendate, today);
+				if(daysDiff > 30) {
+					log.info("************************ : " + jobPost);
+					String update = "UPDATE hfj_jobs_posting SET STATUS = 2 WHERE ID = ?";
+					int update2 = jdbcTemplate.update(update, id);
+					if (update2 > 0) {
+						log.info("Updated Successfully of Id" + id);
+					}
+				}
+			}
+		}
+	}
 
 }

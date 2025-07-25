@@ -8,7 +8,7 @@ import com.comunus.hungryForJobCore.model.ServiceResponseWrapperModel;
 
 public interface ClientService {
 
-	public ServiceResponseWrapperModel<SearchResp> addClient(companyProfiledetails companyProfiledetails);
+	public ServiceResponseWrapperModel<List<companyProfiledetails>> addClient(companyProfiledetails companyProfiledetails);
 
 	public ServiceResponseWrapperModel<List<companyProfiledetails>> clientDetails(
 			companyProfiledetails companyProfileDetails);
