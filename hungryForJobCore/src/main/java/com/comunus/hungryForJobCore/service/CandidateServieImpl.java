@@ -16,7 +16,6 @@ import java.util.stream.Collectors;
 import org.apache.commons.codec.binary.Base64;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.json.XML;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -73,19 +72,18 @@ public class CandidateServieImpl implements CandidateService {
 //            return String.format("%.2f lakh crore", amount / 1000000000000.0);
 //        } 
 		if (amount >= 10000000.0) {
-            return String.format("%.0f Cr", amount / 10000000);
-        } else if (amount >= 100000.0) {
-            return String.format("%.0f LPA", amount / 100000);
-         
-        }else if (amount >= 10000.0) {
-            return String.format("%.0f K", amount / 100000); // Converts ten thousand to fraction of LPA
-        }  
-        else if (amount >= 1000.0) {
-            return String.format("%.0f  K", amount / 1000);
-        } else {
-            return String.format("%.0f", amount);
-        }
-    }
+			return String.format("%.0f Cr", amount / 10000000);
+		} else if (amount >= 100000.0) {
+			return String.format("%.0f LPA", amount / 100000);
+
+		} else if (amount >= 10000.0) {
+			return String.format("%.0f K", amount / 100000); // Converts ten thousand to fraction of LPA
+		} else if (amount >= 1000.0) {
+			return String.format("%.0f  K", amount / 1000);
+		} else {
+			return String.format("%.0f", amount);
+		}
+	}
 
 	// ************************ start candidate skills name fetching
 	// ************************
@@ -109,32 +107,34 @@ public class CandidateServieImpl implements CandidateService {
 	// ************************ end candidate skills fetching
 	// ************************
 
-	//************ common insertion of master insitiute mahendra  start ***********************
-		public String insertInstitute(Map<String, String> educDetails) throws Exception {
-	        String university = null;
-	        String sql = "INSERT INTO master_institutes(inst_name, created_by) VALUES (?, ?)";
-	        
-	        // Perform the insert operation
-	        int rows = jdbcTemplate.update(sql, educDetails.get("newUniversity"), educDetails.get("candidateId"));
-	        
-	        // Check if insert was successful
-	        if (rows == 1) {
-	            // Fetch the inserted institute ID
-	            String sql_1 = "SELECT inst_id FROM master_institutes WHERE inst_name = ?";
-	            List<Map<String, Object>> result = jdbcTemplate.queryForList(sql_1, educDetails.get("newUniversity"));
-	            
-	            if (!result.isEmpty()) {
-	                Map<String, Object> map = result.get(0);
-	                university = map.get("inst_id") != null ? map.get("inst_id").toString() : null;
-	            }
-	        } else {
-	            throw new Exception("Insert failed, please try again");
-	        }
+	// ************ common insertion of master insitiute mahendra start
+	// ***********************
+	public String insertInstitute(Map<String, String> educDetails) throws Exception {
+		String university = null;
+		String sql = "INSERT INTO master_institutes(inst_name, created_by) VALUES (?, ?)";
 
-			return university;
-	    }
-	//************ common insertion of master insitiute mahendra end***********************
-		
+		// Perform the insert operation
+		int rows = jdbcTemplate.update(sql, educDetails.get("newUniversity"), educDetails.get("candidateId"));
+
+		// Check if insert was successful
+		if (rows == 1) {
+			// Fetch the inserted institute ID
+			String sql_1 = "SELECT inst_id FROM master_institutes WHERE inst_name = ?";
+			List<Map<String, Object>> result = jdbcTemplate.queryForList(sql_1, educDetails.get("newUniversity"));
+
+			if (!result.isEmpty()) {
+				Map<String, Object> map = result.get(0);
+				university = map.get("inst_id") != null ? map.get("inst_id").toString() : null;
+			}
+		} else {
+			throw new Exception("Insert failed, please try again");
+		}
+
+		return university;
+	}
+	// ************ common insertion of master insitiute mahendra
+	// end***********************
+
 	// ********** start ******** candidate skills according jobposting details
 
 	private List<Dashboard> fetchJobPostingDetailsForSkill(String skill,CareerDetails carrer) {
@@ -145,14 +145,7 @@ public class CandidateServieImpl implements CandidateService {
 			JSONObject obj = new JSONObject();
 			obj.put("skillsCandidate", skill);
 			obj.put("candidateId", carrer.getCandidateId());
-//			if(carrer.getPaginationOffSet().equals("0"))
-//			{
-//				obj.put("offset","0");
-//			}else
-//			{
-//				obj.put("offset", (Integer.parseInt(carrer.getPaginationOffSet()) - 1)*20);
-//			}
-			
+
 			String xml = obj.toString();
 
 			MapSqlParameterSource in = new MapSqlParameterSource().addValue("signupXml", xml).addValue("Type",
@@ -169,12 +162,8 @@ public class CandidateServieImpl implements CandidateService {
 					dash.setJobHeading(map.get("job_title") != null ? map.get("job_title").toString() : null);
 					dash.setJobDescription(
 							map.get("job_description") != null ? map.get("job_description").toString() : null);
-					dash.setFromYearExp(
-							map.get("min_exp") != null ? map.get("min_exp").toString() : null);
+					dash.setFromYearExp(map.get("min_exp") != null ? map.get("min_exp").toString() : null);
 					dash.setToYearExp(map.get("max_exp") != null ? map.get("max_exp").toString() : null);
-//					dash.setFromMonthExp(
-//							map.get("exp_from_months") != null ? map.get("exp_from_months").toString() : null);
-//					dash.setToMonthExp(map.get("exp_to_months") != null ? map.get("exp_to_months").toString() : null);
 					String createdDate = map.get("created_date") != null ? map.get("created_date").toString() : null;
 					if (createdDate != null) {
 						String[] splitdate = createdDate.split("T");
@@ -185,25 +174,17 @@ public class CandidateServieImpl implements CandidateService {
 					log.info("created date" + dash.getCreatedDate());
 					String ctsStart = map.get("min_salary") != null ? map.get("min_salary").toString() : null;
 					String ctcEnd = map.get("max_salary") != null ? map.get("max_salary").toString() : null;
-//					String ctsStart = "0";
-//					String ctcEnd = "0";
-//					if (ctc != null && ctc.contains(".")) {
-//						String[] parts = ctc.split("\\.");
-//						ctsStart = parts[0];
-//						ctcEnd = parts[1];
-//					}
-					if(ctsStart != null)
-					{
-						String convertfromctc=formatToIndianUnits(Double.parseDouble(ctsStart));
+					if (ctsStart != null) {
+						String convertfromctc = formatToIndianUnits(Double.parseDouble(ctsStart));
 						dash.setFromCtc(convertfromctc);
 					}
-					if(ctcEnd != null)
-					{
+					if (ctcEnd != null) {
 						dash.setToCtc(formatToIndianUnits(Double.parseDouble(ctcEnd)));
 					}
 					dash.setLocation(map.get("location_name") != null ? map.get("location_name").toString() : null);
 //					dash.setAreaName(map.get("area_name") != null ? map.get("area_name").toString() : null);
-					dash.setIsJobApplied(Optional.ofNullable(map.get("candidate_status")).map(Object:: toString).map(value -> "applied") .orElse("notApplied"));
+					dash.setIsJobApplied(Optional.ofNullable(map.get("candidate_status")).map(Object::toString)
+							.map(value -> "applied").orElse("notApplied"));
 					jobPostingDetails.add(dash);
 				}
 			} else {
@@ -217,132 +198,221 @@ public class CandidateServieImpl implements CandidateService {
 	}
 	// fetching this skills job are there or not *************
 
+//	@Override
+//	public ServiceResponseWrapperModel<CareerDetails> candiateDashboard(CareerDetails user) {
+//		// TODO Auto-generated method stub
+//		ServiceResponseWrapperModel<CareerDetails> response = new ServiceResponseWrapperModel<>();
+//		CareerDetails career = new CareerDetails();
+//		List<Dashboard> ALLjobPostingDetails = new ArrayList<>();
+//		List<Dashboard> jobPostingDetails = new ArrayList<>();
+//		List<Dashboard> searchjobpostdetails = new ArrayList<>();
+//		List<String> skillsOfEmployee = new ArrayList<>();
+//		try {
+//			skillsOfEmployee = getSkillsOfEmployee(Integer.parseInt(user.getCandidateId()));
+//			for (String skills : skillsOfEmployee) {
+//				jobPostingDetails = fetchJobPostingDetailsForSkill(skills,user);
+//				ALLjobPostingDetails.addAll(jobPostingDetails);
+//				ALLjobPostingDetails.sort(Comparator.comparing(Dashboard::getCreatedDate).reversed());
+//				response.setErrors(new APIErrorModel("0000", "Sucessfully "));
+//			}
+//			
+//			if (user.getJobTitleSearch() != null && !user.getJobTitleSearch().isEmpty()) {
+//			    
+//				if(user.getPaginationOffSet().equals("0"))
+//				{
+//						user.setPaginationOffSet("0");
+//				}else
+//				{
+//					user.setPaginationOffSet(String.valueOf((Integer.parseInt(user.getPaginationOffSet()) - 1)*20));
+//				}
+//				
+//				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+//				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(user)).addValue("flag", "postingsearch"); // save internship posting job
+//				
+//				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_CANDIDATE_JOBSEARCH").execute(in);
+//				log.info(out);
+//				log.info(out.get("sp_status"));
+//				log.info(out.get("message"));
+//
+//				List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-1");
+//			    if ((Integer) out.get("sp_status") == 0) {
+//			        for (Map<String, Object> map : d) {
+//			        	Dashboard dash = new Dashboard();
+//						dash.setId(map.get("ID") != null ? map.get("ID").toString() : null);
+//						dash.setCompanyName(map.get("companyName") != null ? map.get("companyName").toString() : null);
+//						dash.setJobHeading(map.get("job_title") != null ? map.get("job_title").toString() : null);
+//						dash.setJobDescription(
+//								map.get("job_description") != null ? map.get("job_description").toString() : null);
+//						dash.setFromYearExp(
+//								map.get("min_exp") != null ? map.get("min_exp").toString() : null);
+//						dash.setToYearExp(map.get("max_exp") != null ? map.get("max_exp").toString() : null);
+//						String createdDate = map.get("created_date") != null ? map.get("created_date").toString() : null;
+//						if (createdDate != null) {
+//							String[] splitdate = createdDate.split("T");
+//							dash.setCreatedDate(splitdate[0]);
+//						} else {
+//							dash.setCreatedDate("");
+//						}
+//						log.info("created date" + dash.getCreatedDate());
+//						String ctsStart = map.get("min_salary") != null ? map.get("min_salary").toString() : null;
+//						String ctcEnd = map.get("max_salary") != null ? map.get("max_salary").toString() : null;
+//						if(ctsStart != null)
+//						{
+//							String convertfromctc=formatToIndianUnits(Double.parseDouble(ctsStart));
+//							dash.setFromCtc(convertfromctc);
+//						}
+//						if(ctcEnd != null)
+//						{
+//							dash.setToCtc(formatToIndianUnits(Double.parseDouble(ctcEnd)));
+//						}
+//						dash.setLocation(map.get("location_name") != null ? map.get("location_name").toString() : null);
+//						searchjobpostdetails.add(dash);
+//			        }
+//			    } else {
+//			        log.info("No records found.");
+//			    }
+//			    
+//			    SimpleJdbcCall simpleJdbcCall_1 = new SimpleJdbcCall(jdbcTemplate);
+//				SqlParameterSource in_1 = new MapSqlParameterSource().addValue("Json_data", new JSONObject(user)).addValue("flag", "totalpostingcount");
+//				
+//				Map<String, Object> out_1 = simpleJdbcCall_1.withProcedureName("HFJ_CANDIDATE_JOBSEARCH").execute(in_1);
+//				List<Map<String, Object>> d_1 = (List<Map<String, Object>>) out_1.get("#result-set-1");
+//				log.info(out_1);
+//				log.info(out_1.get("sp_status"));
+//				log.info(out_1.get("message"));
+//				
+//				for (Map<String, Object> map : d_1) {
+//					career.setPaginationTotalPages(map.get("total_pages")!=null?map.get("total_pages").toString():"0");
+//				}
+//			}
+//			
+//			
+//			String sql = "SELECT usermaster.candidate_email,pDetails.candidate_name,pDetails.profile_image FROM HFJ_CANDIDATE_USER_MASTER usermaster left outer join hfj_candidate_personal_details pDetails on pDetails.candidate_id=usermaster.candidate_id WHERE  pDetails.candidate_id=? and usermaster.candidate_id=?";
+//			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, user.getCandidateId(),user.getCandidateId());
+//			for (Map<String, Object> map : rows) {
+//				career.setUserName(map.get("candidate_name")!=null?map.get("candidate_name").toString():null);
+//				career.setCandidateEmail(map.get("candidate_email")!=null?map.get("candidate_email").toString():null);
+//				if(map.get("profile_image") != null)
+//				{
+//					byte[] image=(byte[]) map.get("profile_image");
+//					byte[] base64Img=Base64.encodeBase64(image);
+//					String base64String = new String(base64Img,"UTF-8");
+//					career.setBase64ProfileImage(base64String);
+//				}
+//			
+//			}
+//			
+//			String sql5 = "SELECT SUM(employment + resume  + education + skills + personal + carrer) AS total_all_points FROM  hfj_candidate_profile_points where candidate_id=?";
+//			List<Map<String, Object>> rows5 = jdbcTemplate.queryForList(sql5, user.getCandidateId());
+//			for (Map<String, Object> map : rows5) {
+//				career.setTotalpoints(map.get("total_all_points")!=null?map.get("total_all_points").toString():null);
+//			}
+//
+//			if (user.getJobTitleSearch() != null && !user.getJobTitleSearch().isEmpty()) {  
+//				career.setJobPostingDetails(searchjobpostdetails);   //changed
+//			}else  
+//			{
+//				Set<Dashboard> uniqueJobPostingDetails = new LinkedHashSet<>(ALLjobPostingDetails);
+//		        List<Dashboard> uniqueJobPostingList = new ArrayList<>(uniqueJobPostingDetails);
+//				career.setJobPostingDetails(uniqueJobPostingList);  //changed
+//			}
+//			career.setAllCities(signupserviceimpl.fetchDropDownData("getAllCitiesDetails"));
+//			response.setErrors(new APIErrorModel("0000", "Sucessfully in FETCHING candiateDashboard"));
+//			response.setData(career);
+//		} catch (Exception e) {
+//			response.setErrors(new APIErrorModel("1111", "Failed in FETCHING candiateDashboard"));
+//			e.printStackTrace();
+//			log.info(" ====== error in candiateDashboard ====" + e.getMessage());
+//		}
+//		return response;
+//	}
+
 	@Override
 	public ServiceResponseWrapperModel<CareerDetails> candiateDashboard(CareerDetails user) {
 		// TODO Auto-generated method stub
 		ServiceResponseWrapperModel<CareerDetails> response = new ServiceResponseWrapperModel<>();
 		CareerDetails career = new CareerDetails();
-		List<Dashboard> ALLjobPostingDetails = new ArrayList<>();
 		List<Dashboard> jobPostingDetails = new ArrayList<>();
-		List<Dashboard> searchjobpostdetails = new ArrayList<>();
-		List<String> skillsOfEmployee = new ArrayList<>();
+		List<String> isJobAppliedList = new ArrayList<>();
 		try {
-			skillsOfEmployee = getSkillsOfEmployee(Integer.parseInt(user.getCandidateId()));
-			for (String skills : skillsOfEmployee) {
-				jobPostingDetails = fetchJobPostingDetailsForSkill(skills,user);
-				ALLjobPostingDetails.addAll(jobPostingDetails);
-				ALLjobPostingDetails.sort(Comparator.comparing(Dashboard::getCreatedDate).reversed());
-				response.setErrors(new APIErrorModel("0000", "Sucessfully "));
-			}
-			
-			if (user.getJobTitleSearch() != null && !user.getJobTitleSearch().isEmpty()) {
-			    
-				if(user.getPaginationOffSet().equals("0"))
-				{
-						user.setPaginationOffSet("0");
-				}else
-				{
-					user.setPaginationOffSet(String.valueOf((Integer.parseInt(user.getPaginationOffSet()) - 1)*20));
-				}
-				
-				SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
-				SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(user)).addValue("flag", "postingsearch"); // save internship posting job
-				
-				Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_CANDIDATE_JOBSEARCH").execute(in);
-				log.info(out);
-				log.info(out.get("sp_status"));
-				log.info(out.get("message"));
 
-				List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-1");
-			    if ((Integer) out.get("sp_status") == 0) {
-			        for (Map<String, Object> map : d) {
-			        	Dashboard dash = new Dashboard();
-						dash.setId(map.get("ID") != null ? map.get("ID").toString() : null);
-						dash.setCompanyName(map.get("companyName") != null ? map.get("companyName").toString() : null);
-						dash.setJobHeading(map.get("job_title") != null ? map.get("job_title").toString() : null);
-						dash.setJobDescription(
-								map.get("job_description") != null ? map.get("job_description").toString() : null);
-						dash.setFromYearExp(
-								map.get("min_exp") != null ? map.get("min_exp").toString() : null);
-						dash.setToYearExp(map.get("max_exp") != null ? map.get("max_exp").toString() : null);
-						String createdDate = map.get("created_date") != null ? map.get("created_date").toString() : null;
-						if (createdDate != null) {
-							String[] splitdate = createdDate.split("T");
-							dash.setCreatedDate(splitdate[0]);
-						} else {
-							dash.setCreatedDate("");
-						}
-						log.info("created date" + dash.getCreatedDate());
-						String ctsStart = map.get("min_salary") != null ? map.get("min_salary").toString() : null;
-						String ctcEnd = map.get("max_salary") != null ? map.get("max_salary").toString() : null;
-						if(ctsStart != null)
-						{
-							String convertfromctc=formatToIndianUnits(Double.parseDouble(ctsStart));
-							dash.setFromCtc(convertfromctc);
-						}
-						if(ctcEnd != null)
-						{
-							dash.setToCtc(formatToIndianUnits(Double.parseDouble(ctcEnd)));
-						}
-						dash.setLocation(map.get("location_name") != null ? map.get("location_name").toString() : null);
-						searchjobpostdetails.add(dash);
-			        }
-			    } else {
-			        log.info("No records found.");
-			    }
-			    
-			    SimpleJdbcCall simpleJdbcCall_1 = new SimpleJdbcCall(jdbcTemplate);
-				SqlParameterSource in_1 = new MapSqlParameterSource().addValue("Json_data", new JSONObject(user)).addValue("flag", "totalpostingcount");
-				
-				Map<String, Object> out_1 = simpleJdbcCall_1.withProcedureName("HFJ_CANDIDATE_JOBSEARCH").execute(in_1);
-				List<Map<String, Object>> d_1 = (List<Map<String, Object>>) out_1.get("#result-set-1");
-				log.info(out_1);
-				log.info(out_1.get("sp_status"));
-				log.info(out_1.get("message"));
-				
-				for (Map<String, Object> map : d_1) {
-					career.setPaginationTotalPages(map.get("total_pages")!=null?map.get("total_pages").toString():"0");
-				}
-			}
-			
-			
-			String sql = "SELECT usermaster.candidate_email,pDetails.candidate_name,pDetails.profile_image FROM HFJ_CANDIDATE_USER_MASTER usermaster left outer join hfj_candidate_personal_details pDetails on pDetails.candidate_id=usermaster.candidate_id WHERE  pDetails.candidate_id=? and usermaster.candidate_id=?";
-			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, user.getCandidateId(),user.getCandidateId());
-			for (Map<String, Object> map : rows) {
-				career.setUserName(map.get("candidate_name")!=null?map.get("candidate_name").toString():null);
-				career.setCandidateEmail(map.get("candidate_email")!=null?map.get("candidate_email").toString():null);
-				if(map.get("profile_image") != null)
-				{
-					byte[] image=(byte[]) map.get("profile_image");
-					byte[] base64Img=Base64.encodeBase64(image);
-					String base64String = new String(base64Img,"UTF-8");
-					career.setBase64ProfileImage(base64String);
-				}
-			
-			}
-			
-			String sql5 = "SELECT SUM(employment + resume  + education + skills + personal + carrer) AS total_all_points FROM  hfj_candidate_profile_points where candidate_id=?";
-			List<Map<String, Object>> rows5 = jdbcTemplate.queryForList(sql5, user.getCandidateId());
-			for (Map<String, Object> map : rows5) {
-				career.setTotalpoints(map.get("total_all_points")!=null?map.get("total_all_points").toString():null);
-			}
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(user))
+					.addValue("Type", "getjobpostdetails");
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_CANDIDATE_JOBSEARCH").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
 
-			if (user.getJobTitleSearch() != null && !user.getJobTitleSearch().isEmpty()) {  
-				career.setJobPostingDetails(searchjobpostdetails);   //changed
-			}else  
-			{
-				Set<Dashboard> uniqueJobPostingDetails = new LinkedHashSet<>(ALLjobPostingDetails);
-		        List<Dashboard> uniqueJobPostingList = new ArrayList<>(uniqueJobPostingDetails);
-				career.setJobPostingDetails(uniqueJobPostingList);  //changed
+			List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-1");
+			List<Map<String, Object>> d1 = (List<Map<String, Object>>) out.get("#result-set-2");
+			List<Map<String, Object>> d2 = (List<Map<String, Object>>) out.get("#result-set-3");
+			List<Map<String, Object>> d3 = (List<Map<String, Object>>) out.get("#result-set-4");
+			List<Map<String, Object>> d4 = (List<Map<String, Object>>) out.get("#result-set-5");
+
+			if ((Integer) out.get("sp_status") == 0) {
+
+				for (Map<String, Object> map : d) {
+					career.setTotalpoints(
+							map.get("total_all_points") != null ? map.get("total_all_points").toString() : "0");
+				}
+				for (Map<String, Object> map : d4) {
+					isJobAppliedList.add(map.get("job_id") != null ? map.get("job_id").toString() : "0");
+				}
+				for (Map<String, Object> map : d1) {
+					Dashboard dash = new Dashboard();
+					dash.setId(Optional.ofNullable(map.get("ID")).map(Object::toString).orElse(""));
+					dash.setJobType(Optional.ofNullable(map.get("job_type")).map(Object::toString).orElse(""));
+					dash.setCompanyName(Optional.ofNullable(map.get("company_name")).map(Object::toString).orElse(""));
+					dash.setJobHeading(Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse(""));
+					dash.setFromYearExp(Optional.ofNullable(map.get("min_exp")).map(Object::toString).orElse(""));
+					dash.setToYearExp(Optional.ofNullable(map.get("max_exp")).map(Object::toString).orElse(""));
+					dash.setSalaryType(Optional.ofNullable(map.get("salary_type")).map(Object::toString).orElse(""));
+					dash.setFromCtc(Optional.ofNullable(map.get("min_salary")).map(Object::toString).orElse("0"));
+					dash.setToCtc(Optional.ofNullable(map.get("max_salary")).map(Object::toString).orElse("0"));
+					dash.setHideSalary(
+							Optional.ofNullable(map.get("hide_salary_details")).map(Object::toString).orElse("0"));
+					dash.setJobDescription(
+							Optional.ofNullable(map.get("job_description")).map(Object::toString).orElse(""));
+					dash.setDuration(Optional.ofNullable(map.get("Duration")).map(Object::toString).orElse(""));
+					dash.setLocation(Optional.ofNullable(map.get("location_names")).map(Object::toString).orElse(""));
+					dash.setNoOfDays(
+							Optional.ofNullable(map.get("noOfDays") + " Days Ago").map(Object::toString).orElse(""));
+					dash.setInternFromSalary(Optional.ofNullable(map.get("stipend")).map(Object::toString).orElse(""));
+					dash.setIsJobApplied(Optional.ofNullable(dash.getId()).filter(isJobAppliedList::contains)
+							.map(i -> "applied").orElse(""));
+					jobPostingDetails.add(dash);
+
+				}
+				for (Map<String, Object> map : d3) {
+					career.setUserName(Optional.ofNullable(map.get("candidateName")).map(Object::toString).orElse(""));
+					career.setCandidateEmail(
+							Optional.ofNullable(map.get("candidate_email")).map(Object::toString).orElse(""));
+					if (map.get("profile_image") != null) {
+						byte[] image = (byte[]) map.get("profile_image");
+						byte[] base64Img = Base64.encodeBase64(image);
+						String base64String = new String(base64Img, "UTF-8");
+						career.setBase64ProfileImage(base64String);
+					}
+				}
+				for (Map<String, Object> map : d2) {
+					career.setPaginationTotalPages(
+							Optional.ofNullable(map.get("total")).map(Object::toString).map(Integer::parseInt)
+									.map(total -> (int) Math.ceil(total / 10.0)).map(String::valueOf).orElse("1"));
+				}
+
+				career.setAllCities(signupserviceimpl.fetchDropDownData("getAllCitiesDetails"));
+				career.setJobPostingDetails(jobPostingDetails);
+
+			} else {
+				log.info("No records found.");
 			}
-			career.setAllCities(signupserviceimpl.fetchDropDownData("getAllCitiesDetails"));
 			response.setErrors(new APIErrorModel("0000", "Sucessfully in FETCHING candiateDashboard"));
 			response.setData(career);
 		} catch (Exception e) {
 			response.setErrors(new APIErrorModel("1111", "Failed in FETCHING candiateDashboard"));
 			e.printStackTrace();
 			log.info(" ====== error in candiateDashboard ====" + e.getMessage());
-			// TODO: handle exception
 		}
 		return response;
 	}
@@ -358,7 +428,7 @@ public class CandidateServieImpl implements CandidateService {
 		try {
 
 			String sql = "SELECT * FROM ONLINE_JOB_MAPPING_CANDIDATES WHERE job_id=? and candidate_id=?";
-			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, career.getId(),career.getCandidateId());
+			List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, career.getId(), career.getCandidateId());
 			int value = rows.size();
 			if (value == 0) {
 				career.setFlag(0);
@@ -385,8 +455,7 @@ public class CandidateServieImpl implements CandidateService {
 						dash.setJobHeading(map.get("job_title") != null ? map.get("job_title").toString() : null);
 						dash.setJobDescription(
 								map.get("job_description") != null ? map.get("job_description").toString() : null);
-						dash.setFromYearExp(
-								map.get("min_exp") != null ? map.get("min_exp").toString() : null);
+						dash.setFromYearExp(map.get("min_exp") != null ? map.get("min_exp").toString() : null);
 						dash.setToYearExp(map.get("max_exp") != null ? map.get("max_exp").toString() : null);
 //						dash.setFromMonthExp(
 //								map.get("exp_from_months") != null ? map.get("exp_from_months").toString() : null);
@@ -412,21 +481,21 @@ public class CandidateServieImpl implements CandidateService {
 //						}
 						String ctsStart = map.get("min_salary") != null ? map.get("min_salary").toString() : null;
 						String ctcEnd = map.get("max_salary") != null ? map.get("max_salary").toString() : null;
-						if(ctsStart != null)
-						{
-							String convertfromctc=formatToIndianUnits(Double.parseDouble(ctsStart));
+						if (ctsStart != null) {
+							String convertfromctc = formatToIndianUnits(Double.parseDouble(ctsStart));
 							dash.setFromCtc(convertfromctc);
 						}
-						if(ctcEnd != null)
-						{
+						if (ctcEnd != null) {
 							dash.setToCtc(formatToIndianUnits(Double.parseDouble(ctcEnd)));
 						}
 //						dash.setFromCtc(ctsStart);
 //						dash.setToCtc(ctcEnd);
 						dash.setLocation(map.get("location") != null ? map.get("location").toString() : null);
 						dash.setCompanyName(map.get("companyName") != null ? map.get("companyName").toString() : null);
-						dash.setAboutCompany(map.get("about_company") != null ? map.get("about_company").toString() : null);
-						dash.setCompanyAddress(map.get("company_address") != null ? map.get("company_address").toString() : null);
+						dash.setAboutCompany(
+								map.get("about_company") != null ? map.get("about_company").toString() : null);
+						dash.setCompanyAddress(
+								map.get("company_address") != null ? map.get("company_address").toString() : null);
 //						dash.setAreaName(map.get("area_name") != null ? map.get("area_name").toString() : null);
 					}
 				}
@@ -1301,77 +1370,97 @@ public class CandidateServieImpl implements CandidateService {
 		try {
 			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate).withProcedureName("HFG_SIGNUP_GETDETAILS");
 			MapSqlParameterSource in = new MapSqlParameterSource();
-			JSONObject obj = new JSONObject();
-			obj.put("candidateId",career.getCandidateId());
+			JSONObject obj = new JSONObject(career);
 			String xml = obj.toString();
 			in.addValue("signupXml", xml);
 			in.addValue("Type", "getAppliedjob");
 			Map<String, Object> res = simpleJdbcCall.execute(in);
-			List<Map<String, Object>> d = (List<Map<String, Object>>) res.get("#result-set-1");
+			List<Map<String, Object>> d1 = (List<Map<String, Object>>) res.get("#result-set-1");
+			List<Map<String, Object>> d2 = (List<Map<String, Object>>) res.get("#result-set-2");
 			String errorcode = res.get("errorcode").toString();
 			String message = res.get("message").toString();
-			if(errorcode.equals("0000"))
-			{
-				for (Map<String, Object> map : d) {
+			log.info("Error Code == " + errorcode);
+			log.info("message == " + message);
+			if (errorcode.equals("0000")) {
+				for (Map<String, Object> map : d1) {
 					OnlineJobApplied job = new OnlineJobApplied();
-					job.setId(map.get("id")!=null?map.get("id").toString():null);
-					job.setJobId(map.get("job_id")!=null?map.get("job_id").toString():null);
-					job.setJobHeading(map.get("job_title")!=null?map.get("job_title").toString():null);
-					job.setJobDescription(map.get("job_description")!=null?map.get("job_description").toString():null);
-					
-					job.setFromYears(map.get("min_exp")!=null?map.get("min_exp").toString():"0");
+					job.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
+					job.setJobId(Optional.ofNullable(map.get("job_id")).map(Object::toString).orElse(""));
+					job.setJobType(Optional.ofNullable(map.get("jobType")).map(Object::toString).orElse(""));
+					job.setJobHeading(Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse(""));
+//					job.setJobDescription(
+//							Optional.ofNullable(map.get("job_description")).map(Object::toString).orElse(""));
+					job.setJobDescription(
+						    Optional.ofNullable(map.get("job_description"))
+						            .map(Object::toString)
+						            .map(desc -> {
+						                // Remove HTML tags
+						                String plainText = desc.replaceAll("<[^>]*>", "").trim();
+						                String[] words = plainText.split("\\s+");
+						                return words.length <= 7 
+						                    ? plainText 
+						                    : String.join(" ", Arrays.copyOfRange(words, 0, 7)) + "...";
+						            })
+						            .orElse("")
+						);
+
+					job.setFromYears(Optional.ofNullable(map.get("min_exp")).map(Object::toString).orElse("0"));
 //					job.setFromMonths(map.get("exp_from_months")!=null?map.get("exp_from_months").toString():"0");
-					job.setToYears(map.get("max_exp")!=null?map.get("max_exp").toString():"0");
+					job.setToYears(Optional.ofNullable(map.get("max_exp")).map(Object::toString).orElse("0"));
 //					job.setToMonths(map.get("exp_to_months")!=null?map.get("exp_to_months").toString():"0");
 					String ctsStart = map.get("min_salary") != null ? map.get("min_salary").toString() : null;
 					String ctcEnd = map.get("max_salary") != null ? map.get("max_salary").toString() : null;
-					
-					if(ctsStart != null)
-					{
-						String convertfromctc=formatToIndianUnits(Double.parseDouble(ctsStart));
+
+					if (ctsStart != null) {
+						String convertfromctc = formatToIndianUnits(Double.parseDouble(ctsStart));
 						job.setMinCtc(convertfromctc);
 					}
-					if(ctcEnd != null)
-					{
-						job.setMaxCtc(formatToIndianUnits(Double.parseDouble(ctcEnd)));;
+					if (ctcEnd != null) {
+						job.setMaxCtc(formatToIndianUnits(Double.parseDouble(ctcEnd)));
 					}
-					
+
 //					job.setMinCtc(map.get("min_exp")!=null?map.get("min_exp").toString():"0");
-					job.setLocation(map.get("location")!=null?map.get("location").toString():null);
+					job.setLocation(map.get("location") != null ? map.get("location").toString() : null);
 //					job.setAreaName(map.get("area_name")!=null?map.get("area_name").toString():null);
-					String createdDate=map.get("created_date")!=null?map.get("created_date").toString():null;
-					 if(createdDate!=null)
-		                {
-		                	String[] splitdate=createdDate.split("T"); 
-		 	                job.setCreatedDate(splitdate[0]);
-		                }else
-		                {
-		                	job.setCreatedDate("");
-		                }
-					 job.setCompanyName(map.get("company_name")!=null?map.get("company_name").toString():null);
+					job.setNoOfDays(
+							Optional.ofNullable(map.get("noOfDays") + " days").map(Object::toString).orElse(""));
+					job.setCompanyName(Optional.ofNullable(map.get("company_name")).map(Object::toString).orElse(""));
+					job.setHideSalaryDetails(
+							Optional.ofNullable(map.get("hideSalaryDetails")).map(Object::toString).orElse("0"));
+					job.setInternStartDate(
+							Optional.ofNullable(map.get("internStartDate")).map(Object::toString).orElse(""));
+					job.setInternEndDate(
+							Optional.ofNullable(map.get("internEndDate")).map(Object::toString).orElse(""));
+					job.setDuration(Optional.ofNullable(map.get("duration")+" months").map(Object::toString).orElse(""));
+					job.setStipend(Optional.ofNullable(map.get("stipend")).map(Object::toString).orElse(""));
+					job.setStipendSal(Optional.ofNullable(map.get("stipend_salary")).map(Object::toString).orElse(""));
 					onlinejobapplied.add(job);
 				}
+				for (Map<String, Object> map : d2) {
+					career.setPaginationTotalPages(
+							Optional.ofNullable(map.get("total")).map(Object::toString).map(Integer::parseInt)
+									.map(total -> (int) Math.ceil(total / 10.0)).map(String::valueOf).orElse("1"));
+				}
 				String sql8 = "SELECT usermaster.candidate_email,pDetails.candidate_name,pDetails.profile_image FROM HFJ_CANDIDATE_USER_MASTER usermaster left outer join hfj_candidate_personal_details pDetails on pDetails.candidate_id=usermaster.candidate_id WHERE  pDetails.candidate_id=? and usermaster.candidate_id=?";
-				List<Map<String, Object>> rows8 = jdbcTemplate.queryForList(sql8, career.getCandidateId(),career.getCandidateId());
+				List<Map<String, Object>> rows8 = jdbcTemplate.queryForList(sql8, career.getCandidateId(),
+						career.getCandidateId());
 				for (Map<String, Object> map : rows8) {
-					career.setUserName(map.get("candidate_name")!=null?map.get("candidate_name").toString():null);
-					career.setCandidateEmail(map.get("candidate_email")!=null?map.get("candidate_email").toString():null);
-					if(map.get("profile_image") != null)
-					{
-						byte[] image=(byte[]) map.get("profile_image");
-						byte[] base64Img=Base64.encodeBase64(image);
-						String base64String = new String(base64Img,"UTF-8");
+					career.setUserName(map.get("candidate_name") != null ? map.get("candidate_name").toString() : null);
+					career.setCandidateEmail(
+							map.get("candidate_email") != null ? map.get("candidate_email").toString() : null);
+					if (map.get("profile_image") != null) {
+						byte[] image = (byte[]) map.get("profile_image");
+						byte[] base64Img = Base64.encodeBase64(image);
+						String base64String = new String(base64Img, "UTF-8");
 						career.setBase64ProfileImage(base64String);
 					}
-					
-					
+
 				}
 				career.setAllCities(signupserviceimpl.fetchDropDownData("getAllCitiesDetails"));
-				resp.setCareerDetails(career);  //changed
+				resp.setCareerDetails(career);
 				resp.setJobApplied(onlinejobapplied);
 				response.setErrors(new APIErrorModel("0000", "Sucessfully Updated "));
-			}else
-			{
+			} else {
 				response.setErrors(new APIErrorModel("1111", "failed to Updated "));
 			}
 			response.setData(resp);

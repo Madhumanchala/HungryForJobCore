@@ -32,4 +32,10 @@ public class InterviewPanelController {
 		return ResponseEntity.ok(interviewerPanelService.interviewerDetails(companyProfiledetails));
 	}
 
+	@PostMapping("/interviewhistory")
+	public ResponseEntity<Object> interviewerHistory(@RequestBody companyProfiledetails companyProfiledetails) {
+		log.info("INSIDE :::::  managejobinfo");
+		return ResponseEntity.ok(interviewerPanelService.interviewerHistory(companyProfiledetails));
+	}
+
 }

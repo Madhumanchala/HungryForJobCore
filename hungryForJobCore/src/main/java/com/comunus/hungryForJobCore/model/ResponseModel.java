@@ -82,4 +82,7 @@ public class ResponseModel {
 	private List<DropDown> interviewerPanel;
 	private List<DropDown> clients;
 	private List<DropDown> operatedByUser;
+	private List<JobPlan> interviewHistory;
+	public String paginationOffSet;
+	public String paginationTotalPages;
 }

@@ -13,9 +13,13 @@ import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Service;
 
+import com.comunus.hungryForJobCore.employeer.Model.SearchReq;
 import com.comunus.hungryForJobCore.employeer.Model.SearchResp;
 import com.comunus.hungryForJobCore.employeer.Model.companyProfiledetails;
+import com.comunus.hungryForJobCore.exception.CustomException;
 import com.comunus.hungryForJobCore.model.APIErrorModel;
+import com.comunus.hungryForJobCore.model.JobPlan;
+import com.comunus.hungryForJobCore.model.ResponseModel;
 import com.comunus.hungryForJobCore.model.ServiceResponseWrapperModel;
 
 import lombok.extern.log4j.Log4j2;
@@ -105,6 +109,49 @@ public class InterviewerPanelServiceImpl implements InterviewerPanelService {
 		}
 
 		return interviewerDetails;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> interviewerHistory(companyProfiledetails companyProfiledetails) {
+		// TODO Auto-generated method stub
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		List<JobPlan> interviewHist = new ArrayList<>();
+		try {
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbctemplate);
+			SqlParameterSource in = new MapSqlParameterSource().addValue("Json_data", new JSONObject(companyProfiledetails))
+					.addValue("flag", "interviewerhistory");
+
+			Map<String, Object> out = simpleJdbcCall.withProcedureName("HFJ_JOB_POSTING_DETAILS").execute(in);
+			log.info(out);
+			log.info(out.get("sp_status"));
+			log.info(out.get("message"));
+
+			if ((Integer) out.get("sp_status") == 0) {
+				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) out.get("#result-set-1");
+				for (Map<String, Object> map : resultSet) {
+					JobPlan  interviewHistoryDetsils = new JobPlan();
+					interviewHistoryDetsils.setId(Optional.ofNullable(map.get("job_id")).map(Object::toString).orElse(""));
+					interviewHistoryDetsils.setJobTittle(Optional.ofNullable(map.get("job_title")).map(Object::toString).orElse(""));
+					interviewHistoryDetsils.setEmployername(Optional.ofNullable(map.get("user_name")).map(Object::toString).orElse(""));
+					interviewHistoryDetsils.setCandidateName(Optional.ofNullable(map.get("candidate_name")).map(Object::toString).orElse(""));
+					interviewHist.add(interviewHistoryDetsils);
+				}
+				resp.setInterviewHistory(interviewHist);
+				response.setErrors(new APIErrorModel("0000", "fetched Sucessfully"));
+			} else {
+				log.info(out.get("sp_status"));
+				log.info(out.get("message"));
+				response.setErrors(new APIErrorModel("1111", "Please Try again later!!"));
+				throw new CustomException("Please Try again later!!");
+			}
+
+		} catch (Exception e) {
+			// TODO: handle exception
+			e.printStackTrace();
+			log.info("Exceptions is occured == "+e.getMessage());
+		}
+		return response;
 	}
 
 }

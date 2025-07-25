@@ -64,4 +64,5 @@ public class CareerDetails {
 	public String paginationOffSet;
 	public String paginationTotalPages;
 	public String cvUploadedDate;
+
 }

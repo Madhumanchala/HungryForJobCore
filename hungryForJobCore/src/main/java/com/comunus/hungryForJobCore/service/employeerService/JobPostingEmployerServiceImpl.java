@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -1095,6 +1096,7 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 			List<Map<String, Object>> d = (List<Map<String, Object>>) out.get("#result-set-1");
 			List<Map<String, Object>> d1 = (List<Map<String, Object>>) out.get("#result-set-2");
 			List<Map<String, Object>> d2 = (List<Map<String, Object>>) out.get("#result-set-3");
+			List<Map<String, Object>> d3 = (List<Map<String, Object>>) out.get("#result-set-4");
 
 			log.info(out);
 			log.info(out.get("sp_status"));
@@ -1177,11 +1179,6 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 							Optional.ofNullable(map.get("candidateinterview")).map(Object::toString).orElse("0"));
 					jobpostedDetails
 							.setCreatedBy(Optional.ofNullable(map.get("user_name")).map(Object::toString).orElse(""));
-					jobpostedDetails.setOperatedBy(Optional.ofNullable(map.get("operated_by")).map(Object::toString).orElse(""));
-					jobpostedDetails.setOperatedById(Optional.ofNullable(map.get("operatedBy_Id")).map(Object::toString).orElse(""));
-					jobpostedDetails.setInternDuration(Optional.ofNullable(map.get("Duration")).map(Object::toString).orElse(""));
-					jobpostedDetails.setInternStipendMoney(Optional.ofNullable(map.get("stipend")).map(Object::toString).orElse(""));
-					jobpostedDetails.setInternStipendConfirm(Optional.ofNullable(map.get("offering_stipend")).map(Object::toString).orElse(""));
 					jobposting.add(jobpostedDetails);
 				}
 				for (Map<String, Object> map : d1) {
@@ -1195,6 +1192,11 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 					jobdetails.setId(Optional.ofNullable(map.get("id")).map(Object::toString).orElse(""));
 					jobdetails.setName(Optional.ofNullable(map.get("name")).map(Object::toString).orElse(""));
 					mastercities.add(jobdetails);
+				}
+				for (Map<String, Object> map : d3) {
+					resp.setPaginationTotalPages(
+							Optional.ofNullable(map.get("total")).map(Object::toString).map(Integer::parseInt)
+							.map(total -> (int) Math.ceil(total / 9.0)).map(String::valueOf).orElse("0"));
 				}
 				response.setErrors(new APIErrorModel("0000", "Sucessfully fetched "));
 			} else {
@@ -1664,15 +1666,24 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 						.replaceAll("<interviewmode>", jobPost.getInterviewmode())
 						.replaceAll("<link>", jobPost.getInterviewLink());
 
+				
+//				String status = emailUtil.mailSendHtml(jobpostdetails.getCandidateEmail(), subject, body);
+				
 				String status = emailUtil.mailSendHtmlAttachment(jobpostdetails.getCandidateEmail(), subject, body,
 						jobpostdetails.getPdfBytes(), jobpostdetails.getFilename(), jobpostdetails.getFileType(),
 						jobPost.getInterViewerEmail());
 				
-				// For Candidate Email
-//				String status1 = emailUtil.mailSendHtmlAttachment(jobpostdetails.getCandidateEmail(), subject, body,
-//						null, jobpostdetails.getFilename(), jobpostdetails.getFileType(), jobPost.getInterViewerEmail());
-				
 				if (status.equals("0000")) {
+					jobPost.setInterviewerEmailId(
+						    Optional.ofNullable(jobPost.getInterViewerEmail())
+						        .map(list -> list.stream()
+						            .filter(Objects::nonNull)
+						            .map(String::trim)
+						            .filter(s -> !s.isEmpty())
+						            .collect(Collectors.joining(",")))
+						        .orElse("")
+						);
+
 					SimpleJdbcCall simpleJdbcCall_1 = new SimpleJdbcCall(jdbcTemplate);
 					SqlParameterSource in_1 = new MapSqlParameterSource().addValue("Json_data", new JSONObject(jobPost))
 							.addValue("flag", "updatecandidatestatusjob");

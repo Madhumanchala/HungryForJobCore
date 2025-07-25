@@ -94,4 +94,15 @@ public class Dashboard {
 	public String postingHired;
 	public String accountType;
 	
+	public String salaryType;
+	public String hideSalary;
+	public String internStartType;
+	public String internStartDate;
+	public String internEndDate;
+	public String internStartWithin;
+	public String Duration;
+	public String noOfDays;
+	public String internFromSalary;
+	public String internToSalary;
+	
 }
