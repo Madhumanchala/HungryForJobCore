@@ -883,7 +883,7 @@ public class CandidateServieImpl implements CandidateService {
 						+ " on pDetails.candidate_id=usermaster.candidate_id \r\n"
 						+ "left outer join hfj_candidate_cv_details  cvdetail on cvdetail.candidate_id=usermaster.candidate_id\r\n"
 						+ " WHERE  pDetails.candidate_id=? and usermaster.candidate_id=? or cvdetail.candidate_id=?";
-				List<Map<String, Object>> rows8 = jdbcTemplate.queryForList(sql8, career.getCandidateId(), career.getCandidateId(), career.getCandidateId());
+				List<Map<String, Object>> rows8 = jdbcTemplate.queryForList(sql8, carrer.getCandidateId(), carrer.getCandidateId(), carrer.getCandidateId());
 				for (Map<String, Object> map : rows8) {
 					career.setUserName(map.get("candidate_name")!=null?map.get("candidate_name").toString():null);
 					career.setCandidateEmail(map.get("candidate_email")!=null?map.get("candidate_email").toString():null);
@@ -941,15 +941,15 @@ public class CandidateServieImpl implements CandidateService {
 						
 					}
 					
-					career.setCandidateId(career.getCandidateId());
+					career.setCandidateId(carrer.getCandidateId());
 				}
 				
 				String SQL_VIEW_COUNT = "select count(candidateId) from hfj_job_planDeductionHistory where type='phoneNumber' and candidateId=?";
 				@SuppressWarnings("deprecation")
-				Integer viewsCount = jdbcTemplate.queryForObject(SQL_VIEW_COUNT, new Object[]{career.getCandidateId()}, Integer.class);			
+				Integer viewsCount = jdbcTemplate.queryForObject(SQL_VIEW_COUNT, new Object[]{carrer.getCandidateId()}, Integer.class);			
 				String SQL_DOWNLOAD_COUNT = "select count(candidateId) from hfj_job_planDeductionHistory where type='resumeDownload' and candidateId=?";
 				@SuppressWarnings("deprecation")
-				Integer downloadCount = jdbcTemplate.queryForObject(SQL_DOWNLOAD_COUNT, new Object[]{career.getCandidateId()}, Integer.class);			
+				Integer downloadCount = jdbcTemplate.queryForObject(SQL_DOWNLOAD_COUNT, new Object[]{carrer.getCandidateId()}, Integer.class);			
 				career.setCandidateViews(String.valueOf(viewsCount));
 				career.setCandidateDownload(String.valueOf(downloadCount));
 				career.setAllCities(signupserviceimpl.fetchDropDownData("getAllCitiesDetails"));
