@@ -693,10 +693,10 @@ public class SearchServiceImpl implements SearchService {
 	// shahrukh
 
 	@Override
-	public ServiceResponseWrapperModel<DropDown> searchByEmail(SearchRequest data) {
+	public ServiceResponseWrapperModel<SearchReq> searchByEmail(SearchRequest data) {
 		// TODO Auto-generated method stub
 //		boolean response = false;
-		ServiceResponseWrapperModel<DropDown> response = new ServiceResponseWrapperModel<>();
+		ServiceResponseWrapperModel<SearchReq> response = new ServiceResponseWrapperModel<>();
 		try {
 
 			final String SQL_SEARCH_USER = "SELECT * FROM HFJ_CANDIDATE_USER_MASTER WHERE CANDIDATE_EMAIL = ? OR CANDIDATE_MOBILE = ?";
@@ -708,9 +708,11 @@ public class SearchServiceImpl implements SearchService {
 				
 				List<Map<String, Object>> resultSet = (List<Map<String, Object>>) queryForList;
 				for (Map<String, Object> map : resultSet) {
-					DropDown dropDown = new DropDown();
-					dropDown.setId(Optional.ofNullable(map.get("candidate_id")).map(Object::toString).map(Integer::parseInt).orElse(0));
-					response.setData(dropDown);
+					
+					SearchReq req = new SearchReq();
+					req.setId(Optional.ofNullable(map.get("candidate_id")).map(Object::toString).orElse(""));
+					req.setLastlogin(Optional.ofNullable(map.get("last_login")).map(Object::toString).orElse(""));
+					response.setData(req);
 				}
 				response.setErrors(new APIErrorModel("200", "true"));
 			} else {

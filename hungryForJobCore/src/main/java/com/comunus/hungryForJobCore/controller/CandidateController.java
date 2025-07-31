@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.comunus.hungryForJobCore.exception.CustomException;
 import com.comunus.hungryForJobCore.model.CareerDetails;
 import com.comunus.hungryForJobCore.model.EducationDetails;
+import com.comunus.hungryForJobCore.model.ResponseModel;
 import com.comunus.hungryForJobCore.model.SignUp;
 import com.comunus.hungryForJobCore.service.CandidateServieImpl;
 
@@ -49,7 +50,7 @@ public class CandidateController {
 	  }
 	  
 	  @PostMapping(path="/myProfile")
-	  public ResponseEntity<Object> myProfile(@RequestBody String career) 
+	  public ResponseEntity<Object> myProfile(@RequestBody CareerDetails career) 
 	  {
 		  log.info("candidate myProfile ");
 		  return ResponseEntity.ok(candidateServieImpl.myProfile(career));
@@ -136,18 +137,37 @@ public class CandidateController {
 	  }
 	  
 	  @PostMapping(path = "/getCandidateById") 
-	  public ResponseEntity<Object> GetCandidateById(@RequestBody String details) throws CustomException 
+	  public ResponseEntity<Object> GetCandidateById(@RequestBody CareerDetails details) throws CustomException 
 	  { 
 		  log.info("GetCandidateById");
 		  return ResponseEntity.ok(candidateServieImpl.myProfile(details));
 	  }
 	  
-	  @PostMapping(path="/empaddCandidates")
-	  public ResponseEntity<Object> empaddCandidates(@RequestBody String career) 
+//	  @PostMapping(path="/empaddCandidates")
+//	  public ResponseEntity<Object> empaddCandidates(@RequestBody String career) 
+//	  {
+//		  log.info("empaddCandidates myProfile ");
+//		  return ResponseEntity.ok(candidateServieImpl.myProfile(career));
+//	  }
+	  
+	  @PostMapping(path="/fetchFieldDetails")
+	  public ResponseEntity<Object> fetchFieldDetails(@RequestBody ResponseModel responseModel) 
 	  {
-		  log.info("empaddCandidates myProfile ");
-		  return ResponseEntity.ok(candidateServieImpl.myProfile(career));
+		  log.info("fetchFieldDetails");
+		  return ResponseEntity.ok(candidateServieImpl.fetchFieldDetails(responseModel));
 	  }
 	  
-
+	  @PostMapping(path="/recruiterUpdatesCandidate")
+	  public ResponseEntity<Object> recruiterUpdatesCandidate(@RequestBody CareerDetails career) 
+	  {
+		  log.info("recruiterUpdatesCandidate");
+		  return ResponseEntity.ok(candidateServieImpl.recruiterUpdatesCandidate(career));
+	  }
+	  
+	  @PostMapping(path="/recruiterAddsCandidate")
+	  public ResponseEntity<Object> recruiterAddsCandidate(@RequestBody CareerDetails career) 
+	  {
+		  log.info("recruiterUpdatesCandidate");
+		  return ResponseEntity.ok(candidateServieImpl.recruiterAddsCandidate(career));
+	  }
 }

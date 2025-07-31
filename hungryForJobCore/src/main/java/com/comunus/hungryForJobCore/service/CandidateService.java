@@ -2,6 +2,7 @@ package com.comunus.hungryForJobCore.service;
 
 import com.comunus.hungryForJobCore.model.CareerDetails;
 import com.comunus.hungryForJobCore.model.EducationDetails;
+import com.comunus.hungryForJobCore.model.ResponseModel;
 import com.comunus.hungryForJobCore.model.SignUp;
 
 public interface CandidateService {
@@ -12,7 +13,7 @@ public interface CandidateService {
 
 	public Object appliedJob(CareerDetails career);
 
-	public Object myProfile(String career);
+	public Object myProfile(CareerDetails career);
 
 	public Object getCity(CareerDetails career);
 
@@ -35,4 +36,10 @@ public interface CandidateService {
 	public Object imageUpload(SignUp sign);
 	
 	public Object updateCarrerDetails(CareerDetails career);
+	
+	public Object fetchFieldDetails(ResponseModel responseModel);
+	
+	public Object recruiterUpdatesCandidate(CareerDetails career);
+	
+	public Object recruiterAddsCandidate(CareerDetails career);
 }

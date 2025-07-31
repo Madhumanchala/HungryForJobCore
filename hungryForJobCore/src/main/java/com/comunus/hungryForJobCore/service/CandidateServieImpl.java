@@ -687,7 +687,7 @@ public class CandidateServieImpl implements CandidateService {
 	}
 
 	@Override
-	public ServiceResponseWrapperModel<ResponseModel> myProfile(String candidateId) {
+	public ServiceResponseWrapperModel<ResponseModel> myProfile(CareerDetails carrer) {
 
 		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
 		ResponseModel resp = new ResponseModel();
@@ -697,12 +697,16 @@ public class CandidateServieImpl implements CandidateService {
 		SignUp signup = new SignUp();
 		CareerDetails career = new CareerDetails();
 		List<DropDown> preferedLocation = new ArrayList<>();
+		List<DropDown> tech = new ArrayList<DropDown>();
+		List<DropDown> qualification = new ArrayList<DropDown>();
+		List<DropDown> jobs = new ArrayList<DropDown>();
 		try {
 			
 			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate).withProcedureName("HFG_SIGNUP_GETDETAILS");
 			MapSqlParameterSource in = new MapSqlParameterSource();
 			JSONObject obj = new JSONObject();
-			obj.put("candidateId",candidateId);
+			obj.put("candidateId",carrer.getCandidateId());
+			obj.put("companyId",carrer.getCompanyId());
 			String xml = obj.toString();
 			in.addValue("signupXml", xml);
 			in.addValue("Type", "getAllCandidateDetails");
@@ -714,6 +718,10 @@ public class CandidateServieImpl implements CandidateService {
 			List<Map<String, Object>> resultSet5 = (List<Map<String, Object>>) res.get("#result-set-5");
 			List<Map<String, Object>> resultSet6 = (List<Map<String, Object>>) res.get("#result-set-6");
 			List<Map<String, Object>> resultSet7 = (List<Map<String, Object>>) res.get("#result-set-7");
+			List<Map<String, Object>> resultSet8 = (List<Map<String, Object>>) res.get("#result-set-8");
+			List<Map<String, Object>> resultSet9 = (List<Map<String, Object>>) res.get("#result-set-9");
+			List<Map<String, Object>> resultSet10 = (List<Map<String, Object>>) res.get("#result-set-10");
+			
 			String errorCode = res.get("errorcode").toString();
 			String message = res.get("message").toString();
 			if ("0000".equals(errorCode)) {
@@ -844,6 +852,30 @@ public class CandidateServieImpl implements CandidateService {
 					}
 					
 				}
+				if (resultSet8.size() > 0) {
+					for (Map<String, Object> map : resultSet8) {
+						DropDown technology = new DropDown();
+						technology.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+						technology.setName(map.get("name")!=null?map.get("name").toString():null);
+						tech.add(technology);
+					}
+				}
+				if (resultSet9.size() > 0) {
+					for (Map<String, Object> map : resultSet9) {
+						DropDown highQuali = new DropDown();
+						highQuali.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+						highQuali.setName(map.get("name")!=null?map.get("name").toString():null);
+						qualification.add(highQuali);
+					}
+				}
+				if (resultSet10.size() > 0) {
+					for (Map<String, Object> map : resultSet10) {
+						DropDown job = new DropDown();
+						job.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+						job.setName(map.get("name")!=null?map.get("name").toString():null);
+						jobs.add(job);
+					}
+				}
 				
 				String sql8 = "SELECT usermaster.candidate_email,pDetails.candidate_name,pDetails.profile_image,cvdetail.cv,usermaster.created_date,usermaster.last_login,cvdetail.created_date as cv_created_date,cvdetail.modified_date as cv_modified_date\r\n"
 						+ "FROM HFJ_CANDIDATE_USER_MASTER usermaster \r\n"
@@ -851,7 +883,7 @@ public class CandidateServieImpl implements CandidateService {
 						+ " on pDetails.candidate_id=usermaster.candidate_id \r\n"
 						+ "left outer join hfj_candidate_cv_details  cvdetail on cvdetail.candidate_id=usermaster.candidate_id\r\n"
 						+ " WHERE  pDetails.candidate_id=? and usermaster.candidate_id=? or cvdetail.candidate_id=?";
-				List<Map<String, Object>> rows8 = jdbcTemplate.queryForList(sql8, candidateId,candidateId,candidateId);
+				List<Map<String, Object>> rows8 = jdbcTemplate.queryForList(sql8, career.getCandidateId(), career.getCandidateId(), career.getCandidateId());
 				for (Map<String, Object> map : rows8) {
 					career.setUserName(map.get("candidate_name")!=null?map.get("candidate_name").toString():null);
 					career.setCandidateEmail(map.get("candidate_email")!=null?map.get("candidate_email").toString():null);
@@ -909,15 +941,15 @@ public class CandidateServieImpl implements CandidateService {
 						
 					}
 					
-					career.setCandidateId(candidateId);
+					career.setCandidateId(career.getCandidateId());
 				}
 				
 				String SQL_VIEW_COUNT = "select count(candidateId) from hfj_job_planDeductionHistory where type='phoneNumber' and candidateId=?";
 				@SuppressWarnings("deprecation")
-				Integer viewsCount = jdbcTemplate.queryForObject(SQL_VIEW_COUNT, new Object[]{candidateId}, Integer.class);			
+				Integer viewsCount = jdbcTemplate.queryForObject(SQL_VIEW_COUNT, new Object[]{career.getCandidateId()}, Integer.class);			
 				String SQL_DOWNLOAD_COUNT = "select count(candidateId) from hfj_job_planDeductionHistory where type='resumeDownload' and candidateId=?";
 				@SuppressWarnings("deprecation")
-				Integer downloadCount = jdbcTemplate.queryForObject(SQL_DOWNLOAD_COUNT, new Object[]{candidateId}, Integer.class);			
+				Integer downloadCount = jdbcTemplate.queryForObject(SQL_DOWNLOAD_COUNT, new Object[]{career.getCandidateId()}, Integer.class);			
 				career.setCandidateViews(String.valueOf(viewsCount));
 				career.setCandidateDownload(String.valueOf(downloadCount));
 				career.setAllCities(signupserviceimpl.fetchDropDownData("getAllCitiesDetails"));
@@ -928,6 +960,9 @@ public class CandidateServieImpl implements CandidateService {
 				resp.setSkills(skills);
 				resp.setCareerDetails(career);
 				resp.setViewPreferredLocation(preferedLocation);
+				resp.setJobPostingSkills(tech);
+				resp.setJobPostingEducationQualification(qualification);
+				resp.setJobPostingRole(jobs);
 				response.setData(resp);
 				response.setErrors(new APIErrorModel("0000", "Sucessfully fetched the Data"));
 			} else {
@@ -1663,4 +1698,239 @@ public class CandidateServieImpl implements CandidateService {
 		return response;
 	}
 
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> fetchFieldDetails(ResponseModel responseModel) {
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		
+		try {
+			
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate).withProcedureName("HFG_SIGNUP_GETDETAILS");
+
+			JSONObject obj = new JSONObject();
+			MapSqlParameterSource in = new MapSqlParameterSource();
+			obj.put("companyId",responseModel.getCompanyId());
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
+			in.addValue("Type", "fetchFieldDetails");
+			in.addValue("AttachmentData", "");
+			List<DropDown> tech = new ArrayList<DropDown>();
+			List<DropDown> cities = new ArrayList<DropDown>();
+			List<DropDown> qualification = new ArrayList<DropDown>();
+			List<DropDown> companies = new ArrayList<DropDown>();
+			List<DropDown> courseType = new ArrayList<DropDown>();
+			List<DropDown> uni = new ArrayList<DropDown>();
+			List<DropDown> gradeType = new ArrayList<DropDown>();
+			List<DropDown> course = new ArrayList<DropDown>();
+			List<DropDown> specialization = new ArrayList<DropDown>();
+			List<DropDown> jobPosting = new ArrayList<DropDown>();
+			
+			Map<String, Object> res = simpleJdbcCall.execute(in);
+			String errorCode = res.get("errorcode").toString();
+			if ("0000".equals(errorCode)) {
+				List<Map<String, Object>> resultSet1 = (List<Map<String, Object>>) res.get("#result-set-1");
+				List<Map<String, Object>> resultSet2 = (List<Map<String, Object>>) res.get("#result-set-2");
+				List<Map<String, Object>> resultSet3 = (List<Map<String, Object>>) res.get("#result-set-3");
+				List<Map<String, Object>> resultSet4 = (List<Map<String, Object>>) res.get("#result-set-4");
+				List<Map<String, Object>> resultSet5 = (List<Map<String, Object>>) res.get("#result-set-5");
+				List<Map<String, Object>> resultSet6 = (List<Map<String, Object>>) res.get("#result-set-6");
+				List<Map<String, Object>> resultSet7 = (List<Map<String, Object>>) res.get("#result-set-7");
+				List<Map<String, Object>> resultSet8 = (List<Map<String, Object>>) res.get("#result-set-8");
+				List<Map<String, Object>> resultSet9 = (List<Map<String, Object>>) res.get("#result-set-9");
+				List<Map<String, Object>> resultSet10 = (List<Map<String, Object>>) res.get("#result-set-10");
+				
+				for (Map<String, Object> map : resultSet1) {
+					DropDown technology = new DropDown();
+					technology.setId(map.get("tech_id")!=null?Integer.parseInt(map.get("tech_id").toString()):0);
+					technology.setName(map.get("tech_name")!=null?map.get("tech_name").toString():null);
+					tech.add(technology);
+				}
+				for (Map<String, Object> map : resultSet2) {
+					DropDown location = new DropDown();
+					location.setId(map.get("city_id")!=null?Integer.parseInt(map.get("city_id").toString()):0);
+					location.setName(map.get("city_name")!=null?map.get("city_name").toString():null);
+					cities.add(location);
+				}
+				for (Map<String, Object> map : resultSet3) {
+					DropDown education = new DropDown();
+					education.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+					education.setName(map.get("name")!=null?map.get("name").toString():null);
+					qualification.add(education);
+				}
+				for (Map<String, Object> map : resultSet4) {
+					DropDown comp = new DropDown();
+					comp.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+					comp.setName(map.get("companyName")!=null?map.get("companyName").toString():null);
+					companies.add(comp);
+				}
+				for (Map<String, Object> map : resultSet5) {
+					DropDown courseT = new DropDown();
+					courseT.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+					courseT.setName(map.get("name")!=null?map.get("name").toString():null);
+					courseType.add(courseT);
+				}
+				for (Map<String, Object> map : resultSet6) {
+					DropDown university = new DropDown();
+					university.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+					university.setName(map.get("name")!=null?map.get("name").toString():null);
+					uni.add(university);
+				}
+				for (Map<String, Object> map : resultSet7) {
+					DropDown grade = new DropDown();
+					grade.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+					grade.setName(map.get("name")!=null?map.get("name").toString():null);
+					gradeType.add(grade);
+				}
+				for (Map<String, Object> map : resultSet8) {
+					DropDown masterCourse = new DropDown();
+					masterCourse.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+					masterCourse.setName(map.get("name")!=null?map.get("name").toString():null);
+					course.add(masterCourse);
+				}
+				for (Map<String, Object> map : resultSet9) {
+					DropDown speciali = new DropDown();
+					speciali.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+					speciali.setName(map.get("name")!=null?map.get("name").toString():null);
+					specialization.add(speciali);
+				}
+				for (Map<String, Object> map : resultSet10) {
+					DropDown jobs = new DropDown();
+					jobs.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+					jobs.setName(map.get("name")!=null?map.get("name").toString():null);
+					jobPosting.add(jobs);
+				}
+			}
+			resp.setJobPostingLocation(cities);
+			resp.setJobPostingSkills(tech);
+			resp.setJobPostingEducationQualification(qualification);
+			resp.setFetchCompany(companies);
+			resp.setInstitute(uni);
+			resp.setGradingSystem(gradeType);
+			resp.setCourseType(courseType);
+			resp.setCourse(course);
+			resp.setSpecialization(specialization);
+			resp.setJobPostingRole(jobPosting);
+			
+			response.setErrors(new APIErrorModel("0000", "Sucessfully in FETCHING candiateDashboard"));
+			response.setData(resp);
+			
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		return response;
+	}
+
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> recruiterUpdatesCandidate(CareerDetails career) {
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		
+		try {
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate).withProcedureName("HFG_SIGNUP_INUP");
+			JSONObject obj = new JSONObject();
+			MapSqlParameterSource in = new MapSqlParameterSource();
+			obj.put("candidateId",career.getCandidateId());
+			obj.put("contactNumber", career.getContactNumber());
+			obj.put("fullName", career.getFullName());
+			obj.put("gender", career.getGender());
+			obj.put("currentCtc",career.getCurrentCtc());
+			obj.put("expectedCtc", career.getExpectedCtc());
+			obj.put("servingNoticePeriod", career.getServiceNoticePeriod());
+			obj.put("noticePeriod", career.getNoticePeriod());
+			obj.put("offerInHand", career.getOfferInHand());
+			String exp[]=career.getTotalExperience().split("_");
+			String years=exp[0];
+			String months=exp[1];
+			obj.put("years", years);
+			obj.put("months", months);
+			obj.put("skills", career.getCandidateSkills());
+			obj.put("location", career.getPreferredLocation());
+			obj.put("qualification", career.getQualification());
+			obj.put("endYear", career.getPassingYear());
+			obj.put("jobId", career.getId());
+			
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
+			in.addValue("Type", "recruiterUpdatesCandidate");
+			in.addValue("AttachmentData", "");
+			
+			Map<String, Object> res = simpleJdbcCall.execute(in);
+			List<Map<String, Object>> d = (List<Map<String, Object>>) res.get("#result-set-1");
+			String errorcode = res.get("errorcode").toString();
+			String message = res.get("message").toString();
+			
+			if(errorcode.equals("0000"))
+			{
+				response.setErrors(new APIErrorModel("0000", "Sucessfully Updated "));
+			}else
+			{
+				response.setErrors(new APIErrorModel("1111", "failed to Updated "));
+			}
+			response.setData(resp);
+			
+		} catch (Exception e) {
+			response.setErrors(new APIErrorModel("1111", "failed to Updated "));
+			e.printStackTrace();
+		}
+		
+		return response;
+	}
+	
+	@Override
+	public ServiceResponseWrapperModel<ResponseModel> recruiterAddsCandidate(CareerDetails career) {
+		ServiceResponseWrapperModel<ResponseModel> response = new ServiceResponseWrapperModel<>();
+		ResponseModel resp = new ResponseModel();
+		
+		try {
+			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate).withProcedureName("HFG_SIGNUP_INUP");
+			JSONObject obj = new JSONObject();
+			MapSqlParameterSource in = new MapSqlParameterSource();
+			obj.put("candidateId",career.getCandidateId());
+			obj.put("contactNumber", career.getContactNumber());
+			obj.put("fullName", career.getFullName());
+			obj.put("gender", career.getGender());
+			obj.put("currentCtc",career.getCurrentCtc());
+			obj.put("expectedCtc", career.getExpectedCtc());
+			obj.put("servingNoticePeriod", career.getServiceNoticePeriod());
+			obj.put("noticePeriod", career.getNoticePeriod());
+			obj.put("offerInHand", career.getOfferInHand());
+			String exp[]=career.getTotalExperience().split("_");
+			String years=exp[0];
+			String months=exp[1];
+			obj.put("years", years);
+			obj.put("months", months);
+			obj.put("skills", career.getCandidateSkills());
+			obj.put("location", career.getPreferredLocation());
+			obj.put("qualification", career.getQualification());
+			obj.put("endYear", career.getPassingYear());
+			obj.put("email", career.getCandidateEmail());
+			obj.put("jobId", career.getId());
+			obj.put("currentLocation", career.getCurrentLocation());
+			
+			String xml = obj.toString();
+			in.addValue("signupXml", xml);
+			in.addValue("Type", "recruiterAddsCandidate");
+			in.addValue("AttachmentData", "");
+			
+			Map<String, Object> res = simpleJdbcCall.execute(in);
+			List<Map<String, Object>> d = (List<Map<String, Object>>) res.get("#result-set-1");
+			String errorcode = res.get("errorcode").toString();
+			String message = res.get("message").toString();
+			
+			if(errorcode.equals("0000"))
+			{
+				response.setErrors(new APIErrorModel("0000", "Inserted Updated"));
+			}else
+			{
+				response.setErrors(new APIErrorModel("1111", "failed to Inserted"));
+			}
+			response.setData(resp);
+			
+		} catch (Exception e) {
+			response.setErrors(new APIErrorModel("1111", "failed to Inserted"));
+			e.printStackTrace();
+		}
+		
+		return response;
+	}
 }

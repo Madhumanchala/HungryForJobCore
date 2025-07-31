@@ -28,7 +28,7 @@ public interface SearchService {
 
 	public ServiceResponseWrapperModel<SearchResp> clickDeduct(DeductionPoints deduct);
 	
-	public ServiceResponseWrapperModel<DropDown> searchByEmail(SearchRequest data);
+	public ServiceResponseWrapperModel<SearchReq> searchByEmail(SearchRequest data);
 
 	public ServiceResponseWrapperModel<SearchResp> managesearchdetails(managesearchmodel saveSearchmodel);
 
