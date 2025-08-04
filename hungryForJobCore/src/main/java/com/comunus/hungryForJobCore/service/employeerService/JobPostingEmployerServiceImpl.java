@@ -1179,6 +1179,11 @@ public class JobPostingEmployerServiceImpl implements JobPostingEmployerService 
 							Optional.ofNullable(map.get("candidateinterview")).map(Object::toString).orElse("0"));
 					jobpostedDetails
 							.setCreatedBy(Optional.ofNullable(map.get("user_name")).map(Object::toString).orElse(""));
+					jobpostedDetails.setOperatedBy(Optional.ofNullable(map.get("operated_by")).map(Object::toString).orElse(""));
+					jobpostedDetails.setOperatedById(Optional.ofNullable(map.get("operatedBy_Id")).map(Object::toString).orElse(""));
+					jobpostedDetails.setInternDuration(Optional.ofNullable(map.get("Duration")).map(Object::toString).orElse(""));
+					jobpostedDetails.setInternStipendMoney(Optional.ofNullable(map.get("stipend")).map(Object::toString).orElse(""));
+					jobpostedDetails.setInternStipendConfirm(Optional.ofNullable(map.get("offering_stipend")).map(Object::toString).orElse(""));
 					jobposting.add(jobpostedDetails);
 				}
 				for (Map<String, Object> map : d1) {
