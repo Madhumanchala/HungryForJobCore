@@ -700,6 +700,8 @@ public class CandidateServieImpl implements CandidateService {
 		List<DropDown> tech = new ArrayList<DropDown>();
 		List<DropDown> qualification = new ArrayList<DropDown>();
 		List<DropDown> jobs = new ArrayList<DropDown>();
+		List<DropDown> candidateStatus = new ArrayList<DropDown>();
+		List<DropDown> currentStatus = new ArrayList<DropDown>();
 		try {
 			
 			SimpleJdbcCall simpleJdbcCall = new SimpleJdbcCall(jdbcTemplate).withProcedureName("HFG_SIGNUP_GETDETAILS");
@@ -721,6 +723,8 @@ public class CandidateServieImpl implements CandidateService {
 			List<Map<String, Object>> resultSet8 = (List<Map<String, Object>>) res.get("#result-set-8");
 			List<Map<String, Object>> resultSet9 = (List<Map<String, Object>>) res.get("#result-set-9");
 			List<Map<String, Object>> resultSet10 = (List<Map<String, Object>>) res.get("#result-set-10");
+			List<Map<String, Object>> resultSet11 = (List<Map<String, Object>>) res.get("#result-set-11");
+			List<Map<String, Object>> resultSet12 = (List<Map<String, Object>>) res.get("#result-set-12");
 			
 			String errorCode = res.get("errorcode").toString();
 			String message = res.get("message").toString();
@@ -876,6 +880,22 @@ public class CandidateServieImpl implements CandidateService {
 						jobs.add(job);
 					}
 				}
+				if (resultSet11.size() > 0) {
+					for (Map<String, Object> map : resultSet11) {
+						DropDown canStatus = new DropDown();
+						canStatus.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+						canStatus.setName(map.get("name")!=null?map.get("name").toString():null);
+						candidateStatus.add(canStatus);
+					}
+				}
+				if (resultSet12.size() > 0) {
+					for (Map<String, Object> map : resultSet12) {
+						DropDown currStatus = new DropDown();
+						currStatus.setId(map.get("id")!=null?Integer.parseInt(map.get("id").toString()):0);
+						currStatus.setName(map.get("name")!=null?map.get("name").toString():null);
+						currentStatus.add(currStatus);
+					}
+				}
 				
 				String sql8 = "SELECT usermaster.candidate_email,pDetails.candidate_name,pDetails.profile_image,cvdetail.cv,usermaster.created_date,usermaster.last_login,cvdetail.created_date as cv_created_date,cvdetail.modified_date as cv_modified_date\r\n"
 						+ "FROM HFJ_CANDIDATE_USER_MASTER usermaster \r\n"
@@ -963,6 +983,8 @@ public class CandidateServieImpl implements CandidateService {
 				resp.setJobPostingSkills(tech);
 				resp.setJobPostingEducationQualification(qualification);
 				resp.setJobPostingRole(jobs);
+				resp.setCandidateStatus(candidateStatus);
+				resp.setCurrentStatus(currentStatus);
 				response.setData(resp);
 				response.setErrors(new APIErrorModel("0000", "Sucessfully fetched the Data"));
 			} else {
